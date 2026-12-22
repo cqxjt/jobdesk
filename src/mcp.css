@@ -1,0 +1,64 @@
+.mcp-panel {
+  max-width: 1100px;
+  margin-inline: auto;
+}
+.mcp-panel .mcp-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.mcp-panel .mcp-wait,
+.mcp-panel .mcp-policy > div:not(:first-child) {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+.mcp-panel svg {
+  flex-shrink: 0;
+}
+.mcp-panel .mcp-wait {
+  align-items: center;
+  border: 1px dashed var(--line);
+  border-radius: 10px;
+  padding: 16px 20px;
+  background: var(--surface2);
+}
+.mcp-panel .mcp-client {
+  display: grid;
+  gap: 9px;
+  padding: 13px 15px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+.mcp-panel code {
+  background: var(--soft);
+  color: var(--strong);
+  letter-spacing: 1px;
+  padding: 3px 6px;
+  border-radius: 5px;
+}
+.mcp-panel p {
+  font-size: 13px;
+  color: var(--muted);
+  margin-top: 3px;
+}
+.mcp-panel .mcp-policy svg,
+.mcp-panel .mcp-wait svg {
+  color: var(--strong);
+  margin-top: 3px;
+}
+.mcp-panel textarea {
+  background: var(--surface2);
+  font:
+    13px/1.52 Consolas,
+    monospace;
+  resize: vertical;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+@media (max-width: 1050px) {
+  .mcp-panel .mcp-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

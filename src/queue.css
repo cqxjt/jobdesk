@@ -1,0 +1,201 @@
+.queue-page {
+  min-width: 0;
+}
+.queue-active {
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  align-items: stretch;
+}
+.queue-active .section {
+  margin: 0;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.queue-active select {
+  width: auto;
+}
+.queue-active small,
+.queue-report small,
+.queue-task small,
+.queue-sources span {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.queue-groups button[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.queue-sources {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+  gap: 9px;
+}
+.queue-sources article {
+  position: relative;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface2);
+  transition: border-color 0.15s;
+}
+.queue-sources article:hover {
+  border-color: var(--strong);
+}
+.queue-sources article.picked {
+  background: var(--soft);
+  border-color: var(--accent);
+}
+.queue-sources article label {
+  display: flex;
+  gap: 12px;
+  cursor: pointer;
+  align-items: flex-start;
+  padding: 14px;
+  min-height: 94px;
+}
+.queue-sources article label:has(input:disabled) {
+  cursor: default;
+}
+.queue-sources article label div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.queue-sources article strong {
+  display: inline-block;
+  margin-right: 5px;
+  font-size: 14px;
+}
+.queue-sources article span {
+  display: inline-block;
+  margin-right: 35px;
+}
+.queue-sources article small {
+  margin-top: 3px;
+}
+.queue-sources article button {
+  position: absolute;
+  right: 10px;
+  top: 12px;
+  border: none;
+  font-size: 12px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.queue-sources article button:hover {
+  color: var(--accent);
+}
+.queue-sources input[type='checkbox'] {
+  appearance: auto;
+  width: 16px;
+  height: 16px;
+  flex: none;
+  accent-color: var(--accent);
+  margin: 2px 0 0;
+}
+.queue-picked {
+  color: var(--accent);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.queue-track {
+  height: 5px;
+  background: var(--line);
+  border-radius: 5px;
+  overflow: hidden;
+}
+.queue-track span {
+  display: block;
+  background: var(--accent);
+  height: 100%;
+  border-radius: 5px;
+}
+.queue-totals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(72px, 1fr));
+  gap: 12px;
+  background: var(--surface2);
+  padding: 16px;
+  border-radius: 12px;
+}
+.queue-totals span {
+  font-size: 12px;
+  color: var(--muted);
+}
+.queue-totals b {
+  display: block;
+  font-size: 21px;
+  line-height: 1.35;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.queue-scroll {
+  max-height: 365px;
+  overflow: auto;
+}
+.queue-task {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  justify-content: space-between;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.queue-task details {
+  min-width: 0;
+  flex: 1;
+}
+.queue-task summary,
+.queue-active summary {
+  cursor: pointer;
+}
+.queue-task .button {
+  flex: none;
+}
+.queue-report {
+  white-space: pre-wrap;
+  margin-top: 8px;
+  padding: 12px;
+  background: var(--surface2);
+  display: flex;
+  gap: 3px;
+  flex-direction: column;
+  border-radius: 8px;
+}
+.queue-form,
+.queue-form label {
+  display: grid;
+  gap: 10px;
+}
+.queue-form label {
+  gap: 6px;
+}
+.queue-form input,
+.queue-form select {
+  width: 100%;
+}
+
+.queue-inventory {
+  display: grid;
+  gap: 8px;
+  padding: 14px 16px;
+  border-radius: 10px;
+  background: #e8eff9;
+  overflow-wrap: anywhere;
+}
+.queue-inventory progress {
+  display: block;
+  margin: 5px 0;
+  width: 100%;
+  height: 7px;
+  accent-color: #3e63ae;
+}
+.queue-inventory small {
+  display: block;
+}

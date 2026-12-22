@@ -1,0 +1,156 @@
+.tracking-center {
+  container-type: inline-size;
+}
+.track-tiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 15px;
+}
+.track-tiles button {
+  padding: 14px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  border: 1px solid var(--line);
+  border-radius: var(--rad);
+  font-size: 13px;
+}
+.track-tiles strong {
+  font-size: 24px;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+.track-tiles button:nth-child(1) strong,
+.track-tiles button:nth-child(2) strong {
+  color: var(--orange);
+}
+.track-tiles button:nth-child(3) strong {
+  color: var(--purple);
+}
+.track-tiles button:nth-child(4) strong {
+  color: var(--strong);
+}
+.track-tiles button:hover,
+.track-tiles button[aria-pressed='true'] {
+  background: var(--soft);
+  border-color: #94afea;
+  color: var(--strong);
+}
+.tracking-center .track-mail {
+  padding: 14px 18px;
+  margin-bottom: 20px;
+  font-size: 13px;
+}
+.track-mail .grow {
+  min-width: 180px;
+}
+.track-mail select {
+  width: auto;
+  height: 32px;
+  padding: 4px 6px;
+}
+.track-mail svg {
+  color: var(--accent);
+}
+.track-mail > small {
+  margin-top: 8px;
+}
+.track-history {
+  margin-top: 6px;
+}
+.track-body {
+  max-height: 165px;
+  overflow: auto;
+  margin-top: 8px;
+}
+.tracking-center .track-table {
+  padding: 0 16px;
+}
+.track-line {
+  display: grid;
+  grid-template-columns: minmax(155px, 1fr) 88px minmax(130px, 0.7fr) auto;
+  align-items: center;
+  gap: 10px;
+}
+.track-line > .badge {
+  justify-self: start;
+}
+.track-item,
+.track-email {
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+}
+.track-item:last-child,
+.track-email:last-child {
+  border-bottom: 0;
+}
+.track-actions {
+  justify-content: flex-end;
+}
+.track-email,
+.track-open {
+  width: 100%;
+  min-width: 0;
+  text-align: left;
+  gap: 12px;
+  justify-content: flex-start;
+}
+.track-email:hover strong,
+.track-open:hover strong {
+  color: var(--strong);
+}
+.track-when {
+  font-size: 13px;
+  min-width: 0;
+}
+.track-open small {
+  overflow-wrap: anywhere;
+}
+.track-todos {
+  margin-top: 10px;
+  background: var(--surface2);
+  border-radius: 8px;
+  padding: 4px 10px;
+  font-size: 13px;
+}
+.track-todos time {
+  font-variant-numeric: tabular-nums;
+}
+.track-todos .is-due time,
+.track-todos .is-due svg {
+  color: var(--orange);
+}
+@container (max-width:850px) {
+  .track-line {
+    grid-template-columns: minmax(0, 1fr) 88px minmax(145px, 0.6fr);
+  }
+  .track-actions {
+    grid-column: 1/-1;
+    justify-content: flex-start;
+  }
+  .track-tiles {
+    gap: 8px;
+  }
+  .track-tiles button {
+    padding: 12px 10px;
+  }
+}
+@container (max-width:650px) {
+  .track-tiles button {
+    flex-direction: column;
+    gap: 1px;
+  }
+  .tracking-center .page-header {
+    flex-wrap: wrap;
+  }
+  .track-mail .grow {
+    min-width: 80%;
+  }
+  .track-tiles button {
+    padding: 9px 4px;
+  }
+}

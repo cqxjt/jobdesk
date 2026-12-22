@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>求职工作台 · 使用说明</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eaedf1;color:#30415d;font:15px/1.86 "Microsoft YaHei UI","Microsoft YaHei",sans-serif}main{width:min(100% - 40px,970px);margin:44px auto 65px}header{display:flex;align-items:center;justify-content:space-between;gap:18px}h1,h2,h3,p{margin:0}h1{font-size:28px;letter-spacing:-.5px}h2{font-size:19px;margin:26px 0 13px}h3{font-size:16px;color:#233b65;margin:0 0 6px}p+p{margin-top:8px}small,.foot{color:#526a8a;font-size:13px}.pill{background:#d7e4fa;color:#224fae;padding:5px 13px;border-radius:9px;white-space:nowrap}.card,article{background:#f5f6f8;border:1px solid #cfd8e4;border-radius:12px;padding:20px 23px;box-shadow:0 2px 4px #1d407308}article{min-width:0}.grid,.flow{display:grid;grid-template-columns:1fr 1fr;gap:14px}.flow{grid-template-columns:repeat(4,1fr);margin:19px 0 13px}.flow div{background:#e1e7f0;border-radius:10px;padding:13px 16px}.flow b{display:block;color:#2655af}.flow small{display:block}.warn{background:#faecde;color:#814620;border-radius:9px;padding:13px 19px;margin:14px 0}b{color:#273e66}ol,ul{margin:0 0 0 20px;padding:0}li+li{margin-top:10px}details{margin:14px 0;background:#f3f5f8;border:1px solid #d2dbe8;border-radius:10px;padding:16px 21px}summary{cursor:pointer;color:#264e8b;font-weight:600}details>p{margin-top:11px}code{font:13px/1.7 Consolas,"Microsoft YaHei UI",monospace;overflow-wrap:anywhere}pre{white-space:pre-wrap;word-break:break-word;background:#e6ebf3;padding:15px;border-radius:8px}a{color:#2956aa}section{break-inside:avoid}footer{margin-top:30px;border-top:1px solid #ccd6e4;padding-top:10px}
+@media(max-width:700px){main{margin:22px auto}.grid,.flow{grid-template-columns:1fr}header{align-items:flex-start;flex-direction:column}h1{font-size:23px}.flow{gap:7px}.card,article{padding:17px}}@media print{body{background:#fff;font-size:12px}main{width:100%;margin:0}details>p,details>pre{display:block}h2{break-after:avoid}}
+</style></head>
+<body><main>
+<header><div><h1>求职工作台 · 使用说明</h1><small>Windows 单机版　0.3.0</small></div><span class="pill">默认审核模式</span></header>
+<section>
+<h2>广撒网搜岗</h2>
+<ol>
+<li>从左侧进入“广撒网搜岗”。可跨类别勾选央国企、大厂、其他企业和各家招聘软件。先预览范围，选择是否为合格岗位准备本地初稿，再启动本轮。</li>
+<li>选择 Codex、DSH 或并行检索，确认本轮发送范围后点“开始检索”。需要工作台保持打开并解锁。DSH 依赖本机专用会话、已安装的桥接和 MCP 配对。若显示待授权，进入“托管中心 → MCP 接入”核对模型连接码，授权后重新启动检索。需要有后台任务或领取记录才能判为真的开始。</li>
+<li>展开每家企业看实际查到的范围、网页、模型、原文差异及岗位。部分查到或访问失败可重新排队。暂停后点“继续本轮”恢复领取。要更换范围，请先结束本轮。来源任务查完需要同域末页证据，交回页数和模型提供的证据仍须核验。</li>
+<li>进入“发现岗位”看待核、观察和已排除。初筛清单与招聘风险审查各有用途，备稿仍需核对硬条件、企业、来源和简历。进入“岗位库”查看岗位简介和对应简历。初稿不代表通过审核，任何模型都无权自行投递。</li>
+</ol><h2>反馈与新模型</h2>
+<p>点岗位旁的“评价”可打分、纠错或补充问题。偏好只影响排序。可在“发现岗位 → 排序与学习”查看调整，在评价记录中撤回。首次使用的新模型建议通过“仅训练”进入隔离练习，连续三次通过盲测，再提交公开岗位证据供本人核对。核实后仍要本人单独授权。</p>
+<p>参阅 <a href="MCP接入.md">模型接入说明</a>。工作台重启或锁定后须重新配对。无需开放公网端口。</p>
+</section>
+<div class="flow"><div><b>1　运行筛选</b><small>导入公开岗位，识别重复项</small></div><div><b>2　核对岗位</b><small>看官网、资格和实际条件</small></div><div><b>3　审阅材料</b><small>逐份预览，改稿另存</small></div><div><b>4　确认与跟进</b><small>发起后登记投递回执</small></div></div>
+<section><h2>从桌面打开</h2>
+<div class="card"><p>双击桌面上的 <b>求职工作台</b>，也可以在 Windows 开始菜单中搜索同名应用。平时查岗位、看简历和管理记录，不需要打开 Codex 或启动开发服务器。</p>
+<p>左下角双箭头可隐藏到系统托盘。点击托盘图标或再次双击桌面快捷方式，会回到之前的页面。点窗口右上角关闭键会退出应用。提醒在工作台内显示，退出后没有后台任务。</p></div>
+</section>
+<section id="mcp"><h2>让其他模型使用工作台</h2>
+<div class="card"><ol>
+<li>打开 <b>托管中心 → MCP 接入</b>，点“复制配置”。将它加到这台电脑上支持本地 stdio 的模型客户端。若已有 mcpServers，只合并其中的 jobdesk 项。配置里只有程序路径和启动参数。普通聊天窗口无法使用本机工具时，仍可粘贴岗位。</li>
+<li>在客户端中说“请用 jobdesk 查询投递统计，先告诉我连接码”。回到这一页，核对 8 位码。客户端名称由对方提供，陌生请求请拒绝。授权后再让它继续。</li>
+<li><b>仅查询</b> 可看筛选偏好、岗位和脱敏招聘要求、阶段与提醒时间。<b>允许协作</b> 还可添加公开岗位、企业调查来源、简历建议和跟进提醒。投递由你审核和最终确认。授权不包含原始附件、邮件正文、个人资料页、密钥、审批、确认回执或更改进度。</li>
+<li>可以对已授权的助手说“按我的偏好找三个官网岗位，先查重，列出实际招聘人数和院校要求，把有出处的线索放入岗位库”。搜网能力取决于该助手。加入的岗位须核对，岗位简介里能查看企业调查，简历页能查看建议。</li>
+</ol>
+<p>撤销按钮立即收回权限。待处理连接保留 5 分钟，授权空闲 1 小时后过期。锁定、恢复或退出工作台都会清空授权。新的客户端进程须重新核对。工作台不开放网络端口。客户端可能把收到的内容发给云端模型，授权前请评估服务方。请勿在公开岗位字段中粘贴个人信息。</p></div>
+</section>
+<section><h2>三个日常入口</h2><div class="grid">
+<article><h3>查岗位与企业</h3><p>“托管中心 → 岗位来源”中可以选择每 1、4 或 12 小时检查已启用的公开来源。默认关闭，只在本次解锁期间有效。变更来源或检查报错后暂停。定时检查只更新岗位，按偏好起草仍需运行筛选。</p><p>点击“岗位简介 → 企业调查”。先看原文摘录，也可添加出处、选择联网模型补查。区分公司计划与本岗人数、固定底薪与综合薪资。未披露项和面经都需要查证。遇到同一公开岗位变更，查看站内提醒并重新核实。</p></article>
+<article><h3>按岗位定制简历</h3><p>进入“对应简历 → 按岗位定制简历”。核对要求和素材，编辑或调整段落顺序，比较新旧内容，选版式后另存为 Word。可借用库中 DOCX 的字体、字号、颜色和左右页边距。复杂表格、照片、分页需要在 Word 中复核。已投和结果待核的附件保持原样。</p></article>
+<article><h3>进度追踪</h3><p>侧栏可以筛选面试、测评和待核邮件，设置、改期或办结跟进。QQ 邮箱授权后可只读检查最近 100 封标题，手动逐页补查更早邮件，或在本次解锁期间每 15、30、60 分钟检查一次。邮件先核对再关联，只有你确认的回执才计入已投。网页进度仍需到官网核对。</p></article>
+<article><h3>审核始终在你手里</h3><p>模型无法替你批准、发信或提交。改稿建议只供核对，变更岗位或附件后，旧版本建议不可直接采用。上次发起后结果不明确时，先核实渠道，不要重复提交。</p></article>
+</div></section>
+<section><h2>一次完整的审核</h2><div class="card"><ol>
+<li><b>今日安排 → 运行筛选</b>。先核对“求职偏好”和“个人资料”。本轮会检查库内已有岗位，按选项读取本机公开线索文件或已启用的公开职位源。审核模式会为有明确方向、通过本地初筛且没有材料的岗位整理初稿，每轮最多 12 份。手动模式只筛选。初稿按岗位与已有项目的文字关联排序，不会自动调用模型。</li>
+<li><b>待我审核 → 点击岗位</b>。首先看岗位简介、招募批次、核对记录和薪资构成。岗位来源可能是企业网站、高校公告或招聘平台。历史记录和模型返回的链接都需要核实。请在“编辑岗位和渠道”中补齐真正的企业入口。官网在系统浏览器打开。</li>
+<li><b>对应简历</b>可查看已选文件、选择历史版本、导入新文件或生成 Word。PDF 在本机绘制，Word 预览只显示正文。重要排版、图片或附件，请导出后在 Word 中复查。用个人资料起草会采用工作台版式，原有文档继续保留。</li>
+<li><b>审核材料</b>中先核对官方来源和本人资格，保存核实结果。逐页查看 PDF，核对官网或收件人、正文和附件。可批准单份，也可以勾选后回到列表批量批准。勾选清单在当前会话内有效。改变岗位、渠道、附件或筛选规则会使未使用的批准失效。</li>
+<li><b>审核通过</b>后再决定是否提交。网申需在系统浏览器完成登录、上传和最终提交。邮件仅支持配置好的 QQ 邮箱或 Foxmail 地址，发送前还有一次系统确认。对于在工作台以外提交的申请，请在岗位的“投递进度”中补录凭据。</li>
+<li><b>登记成功回执</b>后才计入投递统计。凭据来源、时间和摘要要与实际情况一致。收到面试通知后在“更新进度”里记录依据和下次提醒。新进度会办结上一条进度提醒。独立的手工提醒需要自行办结。</li>
+</ol></div><div class="warn">如果网页没有显示成功、网络断开或发件结果不明确，请先检查官网或发件箱。只有确认没有投出后，才使用“已核实没有投出”。邮件送达不能证明招聘方已读。</div>
+</section>
+<section id="models"><h2>用你选择的模型搜岗</h2>
+<div class="card"><p><b>今日安排 → 运行筛选 → 自动搜岗</b>　打开“搜岗模型”列表选本次模型。想下次继续用它，点“设为搜岗首选”。“岗位库”也有同一个入口。</p>
+<p><b>确认发送</b>　预览实际条件和接收方，检查后再勾选同意。换模型会清除之前的预览和同意。只运行一轮，结果需要逐项核实，模型无权批准或投递。</p>
+<p><b>独立选择</b>　“模型接入”里的默认模型负责评估和改稿，独立于搜岗首选。临时选择不改变默认值。搜索结果会显示模型来源。</p></div>
+<div class="grid">
+<article><h3>能直接联网的接口</h3><p>在“托管中心 → 模型接入”添加兼容服务，填入显示名称、接口地址、模型 ID 和所需密钥。只有该接口本身能检索网页时才勾选“此接口已支持联网搜岗”。</p></article>
+<article><h3>本地或不联网的模型</h3><p>使用相同配置页。普通文字模型可以对照岗位要求评估条件，或改写你选中的项目段落。点击“对应简历”中的改稿按钮可单独选择模型。</p></article>
+<article><h3>只有聊天窗口</h3><p>打开“运行筛选 → 粘贴岗位”，查看并复制搜岗要求到聊天软件。让模型返回 JSON 岗位数组，粘贴后点“检查岗位列表”，确认公司、岗位和链接，再点“确认导入并筛选”。</p></article>
+<article><h3>能写文件的助手</h3><p>让助手把公开岗位按下方格式写到线索文件夹。进入“本机筛选”勾选导入。文件无法更改已有申请、审批、凭据和发信状态。无需把数据库交给模型。</p></article>
+</div></section>
+<section><h2>模型没有回复时怎么办</h2>
+<div class="card">
+<p><b>继续用工作台</b>　选“转到后台”或关闭任务弹窗。页面顶部会显示阶段和耗时。你可以继续查岗位、看简历，或在“今日安排 → 运行筛选”选择“在本机运行”。本机筛选不依赖模型。</p>
+<p><b>结束等待</b>　点“停止任务”。看到“已停止”后，迟到的回复不会导入。已发送给服务商的内容无法撤回。若结果已保存，页面会显示已完成。任务不会自动重发。</p>
+<p><b>自动超时</b>　模型连续 60 秒无进展时会停止。搜岗最多 180 秒，评估和改稿最多 90 秒，连接测试最多 15 秒。重新请求前请核对内容并再次勾选同意。公开来源可并行读取，单源超时会跳过并显示原因。</p>
+<p>一次可运行一个联网筛选或模型任务。锁定工作台会停止该任务。退出应用后不会继续执行。后台任务的停止按钮不适用于投递或发信。</p>
+</div></section>
+<section><h2>托管中心</h2><div class="grid">
+<article><h3>运行模式与演练</h3><p>全托管仅供演练。可配置允许的公司、固定月薪下限、核实有效天数和每轮上限。没有列明的公司、未知底薪和需要登录的网申会转人工。每个岗位都有原因。演练不授予投递权限。</p></article>
+<article><h3>模型接入</h3><p>最多保存 12 个配置，包含内置 Codex。测试兼容接口会发送一条不含简历的短消息。各配置使用独立密钥，变更接口地址会清除原密钥。加密备份不包含模型配置或密钥。</p></article>
+<article><h3>岗位来源</h3><p>可手动添加职位、预览 Codex 的公开搜岗请求，或配置 HTTPS 公开职位页和部分 JSON 数据源。登录页、动态加载页和需要跳转的来源可能无法读取。单次最多读取 10 个已启用来源，失败原因见运行记录。</p></article>
+<article><h3>消息与进度</h3><p>在“邮箱连接”配置账号与独立授权码后，选择手动或本次会话定时检查。也可导入 EML 或手动登记。先收到标题再导入同封原信时，会尝试补齐正文。未接入短信、招聘软件私信、实时官网跟踪或手机指令。</p></article>
+</div></section>
+<details><summary>怎样填写模型接口地址</summary><p>兼容模型需要提供 Chat Completions 非流式接口。可以填服务商提供的基础路径或完整的 <code>/chat/completions</code> 地址。远端限 HTTPS 公共域名，本机可用 <code>http://127.0.0.1:11434/v1</code> 或 <code>http://127.0.0.1:1234/v1</code> 等实际运行的服务。请勿在地址中放入密钥。</p><p>本机 Codex 使用 Codex App Server，仍可能调用远端服务。测试连接不验证联网能力。自动搜岗不会为其他服务额外安装搜索工具，不会自动切换到其他服务商。</p></details>
+<details><summary>不用 API 的离线岗位交接</summary><p>在 Codex 中可用 <code>$jobdesk-handoff</code> 整理公开岗位。其他工具也能将下列格式的 UTF-8 JSON 文件放到“托管中心 → 岗位来源 → 打开岗位线索文件夹”。下一次运行筛选时勾选导入文件。每个文件 1 至 40 个岗位、最多 1 MB。示例仅用于说明格式。</p>
+<pre><code>[
+  {
+    "company": "示例企业",
+    "title": "产品支持",
+    "city": "重庆",
+    "source": "https://example.org/job/123",
+    "jd": "本科，专业不限，接受应届毕业生，主要负责用户培训。",
+    "pay": "固定薪资未披露",
+    "notes": "核实招聘人数及培训地点"
+  }
+]</code></pre>
+<p>公司、岗位、来源、职责要求为必填，另可提供 batch 和 source_date。文件只放公开岗位，避免写联系人和个人信息。文件夹里的原 JSON 是普通文件，经过处理后可自行移走。导入只写线索，不会标为已核实、已审核或已投递。</p></details>
+<section><h2>本机资料与恢复</h2>
+<div class="card"><p>在“数据安全”可校验附件、设置工作台口令或制作加密备份。界面锁定口令和备份口令分别设置。保管好备份口令，换电脑或重装系统前先制作并验证一份 <code>.jdbak</code> 文件。备份含简历和求职记录，附件合计上限 175 MB，不包含账号授权码、模型密钥与锁定口令。</p>
+<p>恢复会先验证备份、要求系统确认，再用该备份口令保存当前库的回退副本。恢复后回到审核模式，需要重新配置连接和口令。设置里可以查看资料目录。勿直接修改数据库。</p>
+<p>本机数据密钥受当前 <a href="https://learn.microsoft.com/en-us/windows/win32/api/dpapi/nf-dpapi-cryptprotectdata" target="_blank" rel="noreferrer">Windows 用户保护</a>。原简历目录与导出的 PDF、Word 副本仍是普通文件。工作台口令只保护界面。暂时离开电脑时请锁定系统。</p>
+<p>已失效的岗位可从岗位简介中归档，之后可从“岗位库 → 已归档”恢复。历史申请、证据和简历版本会保留。当前没有自动清除资料的任务。</p></div></section>
+<footer class="foot">求职工作台 · 本机运行　|　当前版本无定时投递、无公网服务、无开机自启。</footer>
+</main></body></html>

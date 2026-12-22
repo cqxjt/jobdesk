@@ -1,0 +1,122 @@
+[
+  {
+    "name": "中国移动",
+    "category": "央国企",
+    "url": "https://job.10086.cn/personal/campus/",
+    "tags": "通信 数字化 政企客户"
+  },
+  {
+    "name": "中国电信",
+    "category": "央国企",
+    "url": "https://wejob.chinatelecom.com.cn/wt/TELE/web/index",
+    "tags": "通信 云服务 交付"
+  },
+  {
+    "name": "中国建筑",
+    "category": "央国企",
+    "url": "https://recruit.cscec.com/",
+    "tags": "工程 海外 项目管理"
+  },
+  {
+    "name": "中国交建",
+    "category": "央国企",
+    "url": "https://ccccltd.zhiye.com/",
+    "tags": "工程 海外 智慧交通"
+  },
+  {
+    "name": "腾讯",
+    "category": "大厂",
+    "url": "https://careers.tencent.com/",
+    "tags": "互联网 产品 AI 应用"
+  },
+  {
+    "name": "华为",
+    "category": "大厂",
+    "url": "https://career.huawei.com/",
+    "tags": "设备 海外 技术服务"
+  },
+  {
+    "name": "小米",
+    "category": "大厂",
+    "url": "https://hr.xiaomi.com/",
+    "tags": "消费电子 汽车 零售"
+  },
+  {
+    "name": "蔚来",
+    "category": "大厂",
+    "url": "https://nio.jobs.feishu.cn/campus",
+    "tags": "汽车 用户运营"
+  },
+  {
+    "name": "特斯拉",
+    "category": "大厂",
+    "url": "https://www.tesla.cn/careers",
+    "tags": "汽车 交付 销售"
+  },
+  {
+    "name": "比亚迪",
+    "category": "大厂",
+    "url": "https://job.byd.com/",
+    "tags": "汽车 电池 海外"
+  },
+  {
+    "name": "小鹏汽车",
+    "category": "大厂",
+    "url": "https://xiaopeng.jobs.feishu.cn/",
+    "tags": "汽车 智驾"
+  },
+  {
+    "name": "赛力斯",
+    "category": "大厂",
+    "url": "https://sokon.zhiye.com/",
+    "tags": "重庆 汽车 制造"
+  },
+  {
+    "name": "宁德时代",
+    "category": "大厂",
+    "url": "https://talent.catl.com/",
+    "tags": "新能源 电池 海外"
+  },
+  {
+    "name": "字节跳动",
+    "category": "大厂",
+    "url": "https://jobs.bytedance.com/",
+    "tags": "互联网 AI 应用"
+  },
+  {
+    "name": "百度",
+    "category": "大厂",
+    "url": "https://talent.baidu.com/",
+    "tags": "互联网 自动驾驶 AI 应用"
+  },
+  {
+    "name": "美团",
+    "category": "大厂",
+    "url": "https://job.meituan.com/",
+    "tags": "本地生活 零售"
+  },
+  {
+    "name": "科大讯飞",
+    "category": "大厂",
+    "url": "https://campus.iflytek.com/",
+    "tags": "AI 应用 教育 解决方案"
+  },
+  {
+    "name": "顺丰",
+    "category": "大厂",
+    "url": "https://hr.sf-express.com/",
+    "tags": "物流 供应链 海外"
+  },
+  {
+    "name": "智元机器人",
+    "category": "其他",
+    "url": "https://agirobot.jobs.feishu.cn/campusrecruitment/",
+    "tags": "机器人 具身智能 交付"
+  },
+  {
+    "name": "宇树科技",
+    "category": "其他",
+    "url": "https://unitree.zhiye.com/",
+    "tags": "机器人 海外 演示"
+  }
+]

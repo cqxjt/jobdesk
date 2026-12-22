@@ -1,0 +1,4 @@
+interface:
+  display_name: "岗位入库"
+  short_description: "将公开招聘线索交给本机求职工作台，保留来源并等待审核"
+  default_prompt: "使用 $jobdesk-handoff 把已核对的公开岗位放入求职工作台的待导入目录。"

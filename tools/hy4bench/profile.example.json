@@ -1,0 +1,13 @@
+{
+  "rules": {
+    "year": 2026,
+    "major": "物流管理",
+    "no_experience": true,
+    "no_code": false,
+    "english_support": false,
+    "overseas": false,
+    "floor": 0,
+    "cities": ""
+  },
+  "summary": "示例候选人，物流管理本科，2026 届，无全职经历，能够阅读英文资料。"
+}

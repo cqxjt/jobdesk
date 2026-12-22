@@ -1,0 +1,51 @@
+[package]
+name = "jobdesk"
+version = "0.3.2"
+edition = "2021"
+publish = false
+description = "Local job application desk"
+default-run = "jobdesk"
+
+[features]
+custom-protocol = ["tauri/custom-protocol"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version="2", features= ["tray-icon"] }
+tauri-plugin-single-instance="2"
+rusqlite= {version="0.44.0",features= ["bundled", "backup"] }
+serde= {version="1",features= ["derive"] }
+serde_json="1"
+sha2="0.11"
+aes-gcm="0.10"
+argon2="0.5"
+zeroize="1"
+uuid= {version="1",features= ["v4"] }
+base64="0.22"
+chrono= {version="0.4",features= ["clock", "serde"] }
+regex="1"
+url="2"
+rfd="0.15"
+windows-sys= {version="0.61", features= ["Win32_Security_Cryptography", "Win32_Foundation", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging", "Win32_System_Threading", "Win32_System_JobObjects", "Win32_Security"] }
+reqwest= {version="0.12",default-features=false,features= ["blocking", "json", "native-tls", "gzip"] }
+tokio= {version="1",features= ["rt", "net", "time", "io-util"] }
+scraper="0.24"
+zip= {version="4",default-features=false,features= ["deflate"] }
+quick-xml="0.42"
+mailparse="0.16"
+lettre= {version="0.11", default-features=false,features= ["builder", "smtp-transport", "native-tls", "hostname"] }
+imap="2.4"
+native-tls="0.2"
+[dev-dependencies]
+tempfile="3"
+
+[profile.dev]
+debug=0
+incremental=false
+
+[profile.release]
+opt-level=1
+debug=0
+strip="debuginfo"

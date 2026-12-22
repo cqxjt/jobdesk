@@ -1,0 +1,45 @@
+.risk-panel {
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  line-height: 1.65;
+}
+.risk-panel .section {
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+.risk-panel p {
+  margin: 7px 0;
+}
+.risk-panel details {
+  margin-top: 12px;
+  padding-top: 9px;
+  border-top: 1px solid var(--line);
+}
+.risk-panel summary {
+  cursor: pointer;
+  color: var(--muted);
+}
+.risk-panel ul {
+  padding-left: 20px;
+  margin: 8px 0;
+}
+.risk-report,
+.risk-review fieldset {
+  padding: 10px 14px;
+  margin: 10px 0 0;
+  border-radius: 9px;
+  background: var(--surface2);
+  border: 1px solid var(--line);
+}
+.risk-review fieldset label {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 4px 0;
+}
+.risk-review input[type='checkbox'] {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  margin: 2px 0;
+}

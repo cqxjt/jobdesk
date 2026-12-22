@@ -1,0 +1,67 @@
+.invest .section {
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+.invest > p {
+  margin-bottom: 12px;
+}
+.invest-topic {
+  border-top: 1px solid var(--line);
+}
+.invest-topic > button {
+  width: 100%;
+  min-height: 46px;
+  text-align: left;
+  display: grid;
+  grid-template-columns: 78px minmax(0, 1fr) auto 16px;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 4px;
+  font-size: 13px;
+}
+.invest-topic > button:hover {
+  background: var(--hover);
+}
+.invest-topic > button[aria-expanded='true'] svg {
+  transform: rotate(90deg);
+}
+.invest-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.invest-list > button {
+  justify-self: start;
+}
+.invest-source {
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  background: var(--surface2);
+  border-radius: 9px;
+  overflow-wrap: anywhere;
+}
+.invest-source p {
+  margin: 7px 0;
+  font-size: 13.5px;
+  white-space: pre-wrap;
+}
+.invest-link {
+  color: var(--strong);
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.invest-link:hover {
+  text-decoration: underline;
+}
+.invest-related {
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+}
+.invest-related button {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

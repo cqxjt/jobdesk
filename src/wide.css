@@ -1,0 +1,142 @@
+.wide-job-row.with-feedback {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border-bottom: 1px solid #d4dce6;
+}
+.wide-job-row.with-feedback > .record {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+}
+.lab-page,
+.auto-workers {
+  display: grid;
+  gap: 16px;
+  color: #344861;
+}
+.lab-page .card,
+.auto-workers {
+  padding: 20px;
+}
+.lab-page p,
+.auto-workers {
+  line-height: 1.72;
+  font-size: 14px;
+}
+.lab-page .card > *,
+.lab-page article > * {
+  margin-bottom: 12px;
+}
+.lab-page article {
+  padding: 16px 0;
+  border-top: 1px solid #d4dce6;
+  overflow-wrap: anywhere;
+}
+.lab-page .bench-progress {
+  padding-block: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.bench-progress .section,
+.bench-counts,
+.bench-groups {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px 20px;
+}
+.bench-progress progress {
+  display: block;
+  width: 100%;
+  height: 8px;
+  accent-color: var(--accent);
+}
+.bench-counts b {
+  margin-left: 4px;
+  color: var(--ink);
+  font-size: 17px;
+}
+.bench-groups {
+  background: #e8eef6;
+  padding: 6px 10px;
+  border-radius: 7px;
+  font-size: 13px;
+}
+.bench-progress small {
+  color: var(--muted);
+}
+.lab-track {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
+  gap: 10px;
+}
+.lab-track div,
+.lab-proof,
+.auto-workers {
+  background: #e8eef6;
+  border: 1px solid #d8e1ed;
+  border-radius: 10px;
+  padding: 14px;
+}
+.lab-track div {
+  display: grid;
+  gap: 8px;
+  font-size: 13px;
+}
+.lab-track b {
+  font-size: 20px;
+  color: #335dae;
+}
+.lab-track div:nth-child(3) {
+  background: #eeebfb;
+}
+.lab-track div:last-child {
+  background: #f4eee5;
+}
+.lab-page summary,
+.auto-workers summary {
+  cursor: pointer;
+  color: #395fa6;
+  line-height: 2;
+}
+.auto-workers {
+  gap: 8px;
+  margin: 10px 0;
+  overflow-wrap: anywhere;
+}
+.auto-workers label {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.auto-workers input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+}
+.auto-workers select {
+  width: auto;
+  max-width: 100%;
+}
+@media (min-width: 901px) and (max-height: 890px) {
+  .sidebar nav {
+    gap: 15px;
+  }
+  .nav-part {
+    gap: 2px;
+  }
+  .nav-part button {
+    min-height: 34px;
+    padding-block: 5px;
+  }
+  .sidebar .brand {
+    height: 65px;
+  }
+}
+@media (max-width: 1120px) {
+  .wide-job-row.with-feedback {
+    flex-wrap: wrap;
+  }
+  .wide-job-row.with-feedback > .record {
+    flex: 1 0 100%;
+  }
+}
