@@ -1,18 +1,25 @@
 use super::*;
 #[test]
 fn wide_no_false_exclusions_or_merged_batches() {
-    let rules=Rules::default();
-    for jd in ["未列明985院校要求","网传只招985","未明确计算机专业要求"] {
-        assert_eq!(screen("产品助理",jd,&rules).level,"candidate","{jd}");
+    let rules = Rules::default();
+    for jd in ["未列明985院校要求", "网传只招985", "未明确计算机专业要求"] {
+        assert_eq!(screen("产品助理", jd, &rules).level, "candidate", "{jd}");
     }
-    assert_eq!(screen("产品助理","仅限985院校",&rules).level,"exclude");
-    let mut j=Job{company:"甲".into(),title:"客户支持".into(),city:"上海".into(),source:"https://example.org/position/101/detail".into(),..Default::default()};
-    let mut other=j.clone();
-    other.source="https://example.org/position/102/detail".into();
+    assert_eq!(screen("产品助理", "仅限985院校", &rules).level, "exclude");
+    let mut j = Job {
+        company: "甲".into(),
+        title: "客户支持".into(),
+        city: "上海".into(),
+        source: "https://example.org/position/101/detail".into(),
+        ..Default::default()
+    };
+    let mut other = j.clone();
+    other.source = "https://example.org/position/102/detail".into();
     assert!(!j.duplicate(&other));
-    other.source="https://channel.example.org/position/888/detail".into();
+    other.source = "https://channel.example.org/position/888/detail".into();
     assert!(j.duplicate(&other));
-    j.batch="2026 春招".into();other.batch="2027 春招".into();
+    j.batch = "2026 春招".into();
+    other.batch = "2027 春招".into();
     assert!(!j.duplicate(&other));
 }
 #[test]

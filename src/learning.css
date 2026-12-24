@@ -131,6 +131,14 @@
 }
 .learn-item {
   padding: 5px 0;
+  flex-wrap: wrap;
+  gap: 0 8px;
+}
+.learn-item > .sq-review {
+  padding-left: 6px;
+}
+.learn-item > .learn-open {
+  min-width: 0;
 }
 .learn-open {
   flex: 1;

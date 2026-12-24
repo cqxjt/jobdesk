@@ -152,6 +152,9 @@ fn populate(s: &mut Workspace, b: &mut Blobs, data: Manifest) -> Res<()> {
     Ok(())
 }
 fn main() -> Res<()> {
+    if let Some(result) = jobdesk::run_local_worker() {
+        return result;
+    }
     let arg = std::env::args_os()
         .nth(1)
         .ok_or("Supply --check or new directory")?;

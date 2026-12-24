@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { McpPanel } from './mcp'
+import { ModuleActivity } from './workbench/ModuleActivity'
 import { FeedSchedule } from './feed-clock'
 import {
   Activity,
@@ -19,7 +20,6 @@ import {
   RotateCcw,
   Save,
   ShieldCheck,
-  Sparkles,
   Trash2,
   Unplug,
 } from 'lucide-react'
@@ -553,9 +553,9 @@ function Providers() {
       <div className="stack tight">
         <div className="card stack">
           <Section title="按任务选择模型" />
-          <h3>自动搜岗</h3>
+          <h3>模型检索</h3>
           <p>
-            在“运行筛选 → 自动搜岗”选择模型。当前首选为
+            在“运行筛选 → 模型检索”选择模型。当前首选为
             <strong>{preferred?.name || preferred?.model || 'Codex'}</strong>
             。联网检索由接口提供，结果需逐条核对官网。
           </p>
@@ -570,13 +570,13 @@ function Providers() {
           <Section title="没有 API 也可以交接岗位" />
           <p>复制搜岗要求到其他聊天软件，粘贴返回的岗位列表。也可以让工具直接写入本机线索文件夹。</p>
           <More click={() => a.open({ kind: 'leads' })}>粘贴岗位</More>
-          <More page={{ tab: 'manager', section: 'feeds' }}>查看岗位来源</More>
+          <More page={{ tab: 'search', searchView: 'feeds' }}>查看订阅来源</More>
         </div>
       </div>
     </div>
   )
 }
-function Sources() {
+export function FeedSources() {
   const a = useDesk(),
     d = a.desk
   const [name, rename] = useState('')
@@ -668,11 +668,7 @@ function Sources() {
           </details>
         </div>
         <div className="card stack">
-          <Section title="按偏好找岗位" />
-          <p>选择支持检索的模型搜岗，或直接粘贴其他工具找到的岗位。请核对官网和实际要求。</p>
-          <Button kind="soft" icon={Sparkles} onClick={() => a.open({ kind: 'prompt', purpose: 'search' })}>
-            自动搜岗
-          </Button>
+          <Section title="手工补充岗位" />
           <More click={() => a.open({ kind: 'leads' })}>粘贴岗位</More>
           <Button icon={FilePlus2} onClick={() => a.open({ kind: 'edit' })}>
             手工录入岗位
@@ -839,7 +835,7 @@ export function Operations() {
   const tab = p.section || 'mode'
   return (
     <>
-      <Heading title="托管中心" sub="管理岗位来源、工作模式和模型连接。演练不会发起投递。">
+      <Heading title="托管中心" sub="管理工作模式、模型和邮箱连接。演练不会发起投递。">
         <Button icon={Play} kind="primary" onClick={() => a.open({ kind: 'run' })}>
           运行筛选
         </Button>
@@ -852,7 +848,6 @@ export function Operations() {
             ['mode', '运行模式'],
             ['models', '模型接入'],
             ['mcp', 'MCP 接入'],
-            ['feeds', '岗位来源'],
             ['mail', '邮箱连接'],
             ['runs', '运行记录'],
           ]}
@@ -864,8 +859,6 @@ export function Operations() {
         <Providers />
       ) : tab === 'mcp' ? (
         <McpPanel />
-      ) : tab === 'feeds' ? (
-        <Sources />
       ) : tab === 'mail' ? (
         <Mailbox />
       ) : (
@@ -1093,6 +1086,7 @@ export function Security() {
               <ShieldCheck size={17} />
             </Section>
             <p>备份包括资料、规则、简历和投递记录，不含邮箱授权码、模型密钥与界面口令。</p>
+            <p>备份包括已入库的岗位。搜索快照、采集库、登记来源与检索策略仅保存在本机。</p>
             <Button icon={ArrowDownToLine} kind="primary" onClick={() => a.open({ kind: 'backup' })}>
               导出加密备份
             </Button>
@@ -1106,11 +1100,12 @@ export function Security() {
           </div>
           <div className="card stack">
             <Section title="哪些内容会离开电脑" />
-            <p>打开企业链接会使用系统浏览器。读取公开来源、检查邮箱、调用模型、最终发信都需手动发起。</p>
+            <p>打开企业链接会使用系统浏览器。每日计划和解锁期间的来源定时独立运行，可在岗位搜索中管理。检查邮箱、调用模型、最终发信都需手动发起。</p>
             <p>原始简历目录和另存的简历副本仍是普通文件，工作台不会改动它们。</p>
             <More page={{ tab: 'manager', section: 'runs' }}>查看操作记录</More>
           </div>
         </div>
+        <ModuleActivity />
       </div>
     </>
   )

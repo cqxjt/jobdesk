@@ -1,0 +1,117 @@
+.sc-companies {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.sc-companies .sc-company-line {
+  display: flex;
+  align-items: center;
+  gap: 6px 10px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.sc-companies > .sc-company-line:first-child {
+  margin-bottom: 6px;
+}
+.sc-companies .sc-company-search {
+  margin: 14px 0 12px;
+}
+.sc-companies .sc-company-search .search {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.sc-companies .sc-company-search select {
+  flex: 0 1 150px;
+  height: 35px;
+}
+.sc-companies .sc-company-row {
+  border-top: 1px solid var(--line);
+  padding: 10px 3px;
+}
+.sc-companies .sc-company-name {
+  flex: 1 1 155px;
+  min-width: 0;
+  font-size: 14px;
+}
+.sc-companies .sc-company-phase {
+  display: inline-block;
+  font-size: 12px;
+  border-radius: 5px;
+  color: var(--cyan);
+  background: #dfecf5;
+  padding: 2px 8px;
+}
+.sc-companies .sc-company-phase.paused {
+  background: var(--soft-orange);
+  color: var(--orange);
+}
+.sc-companies .sc-company-summary {
+  flex: 0 1 184px;
+}
+.sc-companies .sc-company-row details {
+  margin-top: 3px;
+}
+.sc-companies summary {
+  font-size: 12.5px;
+  font-weight: 500;
+}
+.sc-companies .sc-company-row details[open] summary {
+  margin-bottom: 6px;
+}
+.sc-companies .sc-company-source {
+  font-size: 12.5px;
+  line-height: 1.8;
+  background: #eaf0f8;
+  display: flex;
+  gap: 6px 14px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  margin-top: 5px;
+  border-radius: 8px;
+}
+.sc-companies .sc-company-source > div {
+  flex: 1 1 300px;
+  min-width: 0;
+}
+.sc-companies .sc-company-source .button.text,
+.sc-companies .sc-company-auto {
+  color: var(--orange);
+}
+.sc-companies .sc-company-url {
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.sc-companies .sc-company-nav,
+.sc-companies .sc-company-removed {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.sc-companies .sc-company-removed {
+  margin-top: 12px;
+}
+.sc-companies .sc-company-removed .sc-company-line {
+  padding-block: 4px;
+}
+.sc-companies .sc-company-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.sc-companies .button.sc-company-danger {
+  color: white;
+  background: #ab3629;
+  border-color: transparent;
+}
+.sc-companies .button.sc-company-danger:not(:disabled):hover {
+  background: #8e281d;
+}
+@media (max-width: 840px) {
+  .sc-companies .sc-company-summary {
+    flex: 1 1 100%;
+    order: 1;
+  }
+  .sc-companies .sc-company-search select {
+    flex-grow: 1;
+  }
+}

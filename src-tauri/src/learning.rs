@@ -1,6 +1,7 @@
 //! Local-only feedback. Ranking is a view: it cannot alter job eligibility,
 //! documents, search coverage, personal facts, permissions or submissions.
 use crate::domain::*;
+use crate::modules::jobs::quality;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
@@ -71,6 +72,7 @@ impl Default for Learning {
 }
 #[derive(Clone, Debug, Serialize)]
 struct Row {
+    quality: Value,
     lane: String,
     segment: String,
     bucket: String,
@@ -167,10 +169,17 @@ fn quota(j: &Job) -> Option<u8> {
     let n = re.captures(&j.jd)?.get(1)?.as_str().parse::<u32>().ok()?;
     (n > 0).then_some(if n >= 10 { 2 } else { 1 })
 }
-fn data(s: &Workspace, j: &Job, owner: &str) -> (String, [Option<u8>; 6], [String; 6]) {
+fn data(
+    s: &Workspace,
+    j: &Job,
+    owner: &str,
+    direction: &str,
+) -> (String, [Option<u8>; 6], [String; 6]) {
     let title = normalize(&format!("{} {}", j.title, j.direction));
     let body = normalize(&format!("{} {}", j.title, j.jd));
-    let direct = split(&s.rules.directions).any(|k| k != "其他" && title.contains(&k));
+    let direct = direction == "match"
+        || direction == "unknown"
+            && split(&s.rules.directions).any(|k| k != "其他" && title.contains(&k));
     let skills = [
         "演示",
         "方案",
@@ -195,23 +204,25 @@ fn data(s: &Workspace, j: &Job, owner: &str) -> (String, [Option<u8>; 6], [Strin
         .into_iter()
         .filter(|w| body.contains(w) && owner.contains(w))
         .collect();
-    let adjacent = !hits.is_empty()
-        || has(
-            &body,
-            &[
-                "培训",
-                "产品演示",
-                "交付",
-                "实施",
-                "项目协调",
-                "售前",
-                "客户成功",
-                "讲解",
-                "渠道",
-                "用户体验",
-                "方案",
-            ],
-        );
+    let adjacent = direction == "related"
+        || direction == "unknown"
+            && (!hits.is_empty()
+                || has(
+                    &body,
+                    &[
+                        "培训",
+                        "产品演示",
+                        "交付",
+                        "实施",
+                        "项目协调",
+                        "售前",
+                        "客户成功",
+                        "讲解",
+                        "渠道",
+                        "用户体验",
+                        "方案",
+                    ],
+                ));
     let lane = if direct {
         "熟悉"
     } else if adjacent {
@@ -308,30 +319,41 @@ fn data(s: &Workspace, j: &Job, owner: &str) -> (String, [Option<u8>; 6], [Strin
     ];
     (lane.into(), score, detail)
 }
-fn weighted(base: [u8; 6], points: [Option<u8>; 6]) -> (f32, f32) {
-    let mut low = 0.;
-    let mut unknown = 0.;
-    for (w, p) in base.iter().zip(points) {
-        if let Some(x) = p {
-            low += *w as f32 * x as f32 / 2.
-        } else {
-            unknown += *w as f32
-        }
-    }
-    (low, low + unknown)
-}
+#[cfg(test)]
 fn evaluate(s: &Workspace) -> BTreeMap<String, Row> {
+    let (rows, error) = evaluate_with_exits(s, &BTreeSet::new());
+    assert!(error.is_none(), "{error:?}");
+    rows
+}
+
+fn evaluate_with_exits(
+    s: &Workspace,
+    exited: &BTreeSet<String>,
+) -> (BTreeMap<String, Row>, Option<String>) {
+    use crate::modules::analysis::{scores, ScoreInput};
     let owner = normalize(&format!(
         "{} {} {}",
         s.owner.projects, s.owner.skills, s.owner.activity
     ));
-    let mut rows = BTreeMap::new();
+    let mut pending = Vec::with_capacity(s.jobs.len());
+    let mut inputs = Vec::with_capacity(s.jobs.len());
     for j in &s.jobs {
+        let (mut quality, clear) = quality::formal(j, &s.rules);
+        if exited.contains(&j.id) {
+            quality["state"] = json!("exited");
+            quality["reasons"] = json!(["企业、来源或岗位已退出，保留历史记录"]);
+        }
         let risk = crate::risk::grade(s, j);
-        let (bucket, why) = if j.archived || !j.confirmed.is_empty() || !j.pending.is_empty() {
-            ("history", "已归档、已投递或待核回执")
-        } else if !j.check.hard.is_empty() || j.check.level == "expired" || risk == "E" {
+        let (bucket, why) = if quality["state"] == "exited" {
+            ("history", "已退出、已归档、已投递或待核回执")
+        } else if matches!(quality["state"].as_str(), Some("ineligible" | "expired"))
+            || !j.check.hard.is_empty()
+            || j.check.level == "expired"
+            || risk == "E"
+        {
             ("excluded", "硬性不符、截止或明确严重风险")
+        } else if quality["direction"] == "low" {
+            ("observe", "工作内容与当前意向的关联较低")
         } else if risk == "C" {
             ("observe", "风险为 C 级，建议观察")
         } else if !matches!(risk.as_str(), "A" | "B") {
@@ -343,30 +365,22 @@ fn evaluate(s: &Workspace) -> BTreeMap<String, Row> {
             .any(|v| v.active && v.job == j.id && v.kind == "纠错")
         {
             ("watch", "本人已反馈信息有误，核实后可撤销反馈")
-        } else if !j.qualification_ok
-            && j.check.watch.iter().any(|v| {
-                has(
-                    v,
-                    &[
-                        "毕业时间",
-                        "最低学历待核实",
-                        "专业范围需核实",
-                        "院校或专业信息待核实",
-                        "编程要求未披露",
-                        "届别与当前",
-                        "经验与届别待核实",
-                        "编程词汇",
-                        "核实实际雇主",
-                    ],
-                )
-            })
+        } else if !clear
+            || !j.qualification_ok
+                && (quality["complete"] != true || quality["qualificationComplete"] != true)
         {
-            ("watch", "关键资格有歧义，需核实")
+            ("watch", "资格或职责证据待核实")
         } else {
-            ("open", "初筛可考虑，投递前仍需核实")
+            // Legacy rotation is a review queue. It never confers a verified
+            // recommendation, even for an owner-reviewed formal job.
+            ("open", "可参与库内排序，仍需核实详情与在招状态")
         };
-        let (lane, points, details) = data(s, j, &owner);
-        let (base, _) = weighted(s.learning.base, points);
+        let (lane, points, details) = data(
+            s,
+            j,
+            &owner,
+            quality["direction"].as_str().unwrap_or("unknown"),
+        );
         let mut weights = s.learning.base;
         let mut applied = vec![];
         let body = normalize(&format!("{} {}", j.title, j.jd));
@@ -385,7 +399,7 @@ fn evaluate(s: &Workspace) -> BTreeMap<String, Row> {
                         .unsigned_abs()
                         .min(5 - (s.learning.base[0] - weights[0]))
                         .min(weights[0])
-                        .min(100 - weights[w + 1]);
+                        .min(100u8.saturating_sub(weights[w + 1]));
                     if inc > 0 {
                         weights[0] -= inc;
                         weights[w + 1] += inc;
@@ -394,13 +408,8 @@ fn evaluate(s: &Workspace) -> BTreeMap<String, Row> {
                 }
             }
         }
-        let (low, high) = weighted(weights, points);
-        let cap = 5 - i16::from(s.learning.base[0] - weights[0]);
-        let limited = bonus.clamp(-cap, cap);
-        if limited != bonus {
-            applied.push(format!("多项合并后净排序调整 {limited:+}"));
-        }
-        let mut priority = low + limited as f32;
+        let mut shift = 0;
+        let mut rating = None;
         let prefs = s
             .learning
             .votes
@@ -416,33 +425,71 @@ fn evaluate(s: &Workspace) -> BTreeMap<String, Row> {
             })
         }) {
             let direct = v.job == j.id;
-            let shift = (v.stars as i32 - 3) * 2;
-            priority += shift as f32;
-            applied.push(format!(
+            shift = (i16::from(v.stars) - 3) * 2;
+            rating = Some(format!(
                 "{}评价排序 {shift:+}",
                 if direct { "本岗" } else { &v.scope }
             ));
         }
-        rows.insert(
+        inputs.push(ScoreInput {
+            points,
+            weights,
+            bonus,
+            shift,
+        });
+        pending.push((
             j.id.clone(),
             Row {
+                quality,
                 lane,
                 segment: segment(j),
                 bucket: bucket.into(),
                 why: why.into(),
-                low,
-                high,
-                base,
+                low: 0.,
+                high: 100.,
+                base: 0.,
                 weights,
                 details,
-                priority,
+                priority: 0.,
                 seen: *s.learning.seen.get(&j.id).unwrap_or(&0),
                 points,
                 applied,
             },
-        );
+            bonus,
+            rating,
+        ));
     }
-    rows
+    // The worker never gets the job IDs, notes, risk decisions or owner text.
+    let mut rows = BTreeMap::new();
+    match scores(s.learning.base, inputs) {
+        Ok(scored) => {
+            for ((id, mut row, bonus, rating), score) in pending.into_iter().zip(scored) {
+                row.base = score.base;
+                row.low = score.low;
+                row.high = score.high;
+                row.priority = score.priority;
+                if score.limited != bonus {
+                    row.applied
+                        .push(format!("多项合并后净排序调整 {:+}", score.limited));
+                }
+                row.applied.extend(rating);
+                rows.insert(id, row);
+            }
+            (rows, None)
+        }
+        Err(error) => {
+            // Keep a row for every detail view. Never promote a job or rotate on failure.
+            for (id, mut row, _, _) in pending {
+                if row.bucket == "open" {
+                    row.bucket = "watch".into();
+                }
+                row.why = format!("{} · {error}", row.why);
+                row.applied.clear();
+                rows.insert(id, row);
+            }
+            (rows, Some(error))
+        }
+    }
 }
 fn mix(s: &Workspace, rows: &BTreeMap<String, Row>, original: bool) -> Vec<String> {
     let mut pool = s
@@ -519,10 +566,15 @@ fn mix(s: &Workspace, rows: &BTreeMap<String, Row>, original: bool) -> Vec<Strin
     chosen
 }
 pub fn rotate(s: &mut Workspace) {
-    rotate_view(s, false)
+    if let Err(error) = rotate_view(s, false, &BTreeSet::new()) {
+        s.event("", "跳过岗位轮换", &error, "");
+    }
 }
-fn rotate_view(s: &mut Workspace, original: bool) {
-    let rows = evaluate(s);
+pub(crate) fn rotate_view(s: &mut Workspace, original: bool, exited: &BTreeSet<String>) -> Res<()> {
+    let (rows, error) = evaluate_with_exits(s, exited);
+    if let Some(error) = error {
+        return Err(error);
+    }
     let list = mix(s, &rows, original);
     let novel = |ids: &[String]| {
         ids.iter()
@@ -549,10 +601,29 @@ fn rotate_view(s: &mut Workspace, original: bool) {
     for k in list {
         s.learning.seen.insert(k, s.learning.tick);
     }
+    Ok(())
 }
 pub fn overview(s: &Workspace) -> Value {
-    let rows = evaluate(s);
-    json!({"mix":mix(s,&rows,false),"original":mix(s,&rows,true),"rows":rows,"causes":CAUSES.map(|v|v.0)})
+    overview_with_exits(s, Some(&BTreeSet::new()))
+}
+
+pub(crate) fn overview_with_exits(s: &Workspace, exited: Option<&BTreeSet<String>>) -> Value {
+    let (mut rows, mut error) = evaluate_with_exits(s, exited.unwrap_or(&BTreeSet::new()));
+    // A damaged optional index must not prevent access to the user's files.
+    // Keep the rows visible but do not rank anything until exits can be read.
+    if exited.is_none() {
+        let reason = "无法核对退出或冷却记录，暂不参与库内排序";
+        error = Some(reason.to_owned());
+        for row in rows.values_mut().filter(|r| r.bucket == "open") {
+            row.bucket = "watch".into();
+            row.why = reason.to_owned();
+        }
+    }
+    let mut view = json!({"mix":mix(s,&rows,false),"original":mix(s,&rows,true),"rows":rows,"causes":CAUSES.map(|v|v.0)});
+    if let Some(error) = error {
+        view["error"] = json!(error);
+    }
+    view
 }
 /// For an authorised non-exploration read. Never send user notes, job ids,
 /// company names, work history or individual star ratings to a model.
@@ -581,7 +652,7 @@ pub fn handle(s: &mut Workspace, v: &Value) -> Res<Value> {
     let op = get(v, "op")?;
     let context = match op {
         "learn_rotate" => {
-            rotate_view(s, v["original"] == true);
+            rotate_view(s, v["original"] == true, &BTreeSet::new())?;
             return Ok(json!({}));
         }
         "learn_config" => {

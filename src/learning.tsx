@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Star, Settings2, RotateCw, Undo2, ArrowRight, ShieldAlert } from 'lucide-react'
-import { goJob, jobName, relevant, money, stamp, type Job, type Desk } from './data'
+import { goJob, jobName, money, stamp, type Job, type Desk } from './data'
 import {
   Badge,
   Button,
@@ -8,7 +8,6 @@ import {
   Company,
   Empty,
   Field,
-  Heading,
   Modal,
   More,
   Notice,
@@ -17,6 +16,9 @@ import {
   Section,
   useDesk,
 } from './shared'
+import { SearchBar, searchFilters, searchMatcher } from './workbench/SearchNav'
+import { CompanyExit, EmployerGroups, QualityBadge, QualityDetail, QualityFilter } from './search/Quality'
+import { verdict, type Quality } from './search/qualityData'
 import './learning.css'
 
 type Vote = {
@@ -50,6 +52,7 @@ type Profile = {
   }[]
 }
 type Detail = {
+  quality?: Quality
   lane: string
   segment: string
   bucket: string
@@ -64,7 +67,13 @@ type Detail = {
   seen: number
   applied: string[]
 }
-type Index = { rows: Record<string, Detail>; causes: string[]; mix: string[]; original: string[] }
+type Index = {
+  error?: string
+  rows: Record<string, Detail>
+  causes: string[]
+  mix: string[]
+  original: string[]
+}
 const labels = ['方向', '项目支撑', '应届友好', '固定底薪', '工作地点', '岗位名额']
 const lanes = ['熟悉', '相邻', '探索']
 const kinds = ['偏好', '纠错', '风险']
@@ -194,6 +203,18 @@ function Rate({ job, close }: { job: Job; close: () => void }) {
               : '请注明原文与误判之处。纠错单独记录，不降低个人偏好，也不替你更改招聘原文。'}
           </Notice>
         )}
+        {kind === '纠错' && (
+          <div className="learn-tags" role="group" aria-label="纠错原因">
+            {['条件判断错误', '原文过期'].map((reason) => (
+              <button type="button" key={reason} aria-pressed={note.startsWith('【' + reason + '】')}
+                disabled={note.replace(/^【(条件判断错误|原文过期)】/, '').length + reason.length + 2 > 650}
+                onClick={() => setNotes({ ...notes, [kind]: '【' + reason + '】' +
+                  note.replace(/^【(条件判断错误|原文过期)】/, '') })}>
+                {reason}
+              </button>
+            ))}
+          </div>
+        )}
         <Field label={pref ? '其他问题（可选）' : risk ? '风险事实与依据' : '需要核实的具体内容'}>
           <textarea
             value={note}
@@ -272,6 +293,17 @@ function VoteHistory({ list }: { list: Vote[] }) {
     </div>
   )
 }
+function SavedEvidence({ job, quality }: { job: Job; quality?: Quality }) {
+  return (
+    <QualityDetail
+      quality={quality}
+      source={job.source}
+      published={job.source_date}
+      deadline={job.deadline}
+      fixed={job.salary}
+    />
+  )
+}
 export function Feedback({ job }: { job: Job }) {
   const a = useDesk(),
     r = index(a.desk)?.rows[job.id]
@@ -283,6 +315,7 @@ export function Feedback({ job }: { job: Job }) {
       <Section title="匹配与反馈">
         <QuickFeedback job={job} />
       </Section>
+      <SavedEvidence job={job} quality={r.quality} />
       <div className="row wrap-row">
         <Badge color={color(r.lane)}>{r.lane}</Badge>
         <strong>{interval(r)}</strong>
@@ -291,7 +324,7 @@ export function Feedback({ job }: { job: Job }) {
       <p className="muted learn-space">
         {r.bucket === 'open'
           ? h.mix.includes(job.id)
-            ? '本轮推荐 · ' + r.lane + '方向'
+            ? '偏好轮换 · ' + r.lane + '方向'
             : '本轮未排入前十，按展示历史、不同企业和方向轮换。'
           : '核实或更新后重新评估。'}{' '}
         {r.applied.join(' · ')}
@@ -395,6 +428,7 @@ function Sample({ original = false }: { original?: boolean }) {
               <small className="ellipsis">{job.company}</small>
             </div>
             <strong className="ellipsis">{job.title}</strong>
+            <QualityBadge quality={row.quality} />
           </button>
         ) : null
       })}
@@ -409,7 +443,7 @@ export function LearningShelf() {
   const observe = Object.values(h.rows).filter((x) => x.bucket === 'observe').length
   return (
     <section className="card learn-shelf">
-      <Section title="发现岗位">
+      <Section title="库内匹配">
         <div className="row">
           {h.mix.length > 0 && (
             <Button small kind="text" icon={RotateCw} onClick={() => a.call('learn_rotate')}>
@@ -417,7 +451,11 @@ export function LearningShelf() {
             </Button>
           )}
           <More
-            page={{ tab: 'discover', scope: h.mix.length ? 'open' : watch || !observe ? 'watch' : 'observe' }}
+            page={{
+              tab: 'search',
+              searchView: 'saved',
+              scope: h.mix.length ? 'open' : watch || !observe ? 'watch' : 'observe',
+            }}
           >
             查看全部
           </More>
@@ -427,8 +465,8 @@ export function LearningShelf() {
         <Sample />
       ) : (
         <small>
-          暂无完成初筛和风险核查的岗位。
-          {watch || observe ? watch + ' 个待核，' + observe + ' 个观察。' : '可从广撒网搜岗开始。'}
+          暂无参与偏好轮换的岗位。
+          {watch || observe ? watch + ' 个待核，' + observe + ' 个观察。' : '可从岗位搜索开始。'}
         </small>
       )}
     </section>
@@ -443,16 +481,29 @@ export function LearningPage() {
   const page = a.page,
     scope = page.scope || 'mix',
     order = page.section || 'rank',
-    query = page.query || ''
+    query = page.query || '',
+    quality = page.savedQuality || ''
   const [limit, setLimit] = useState(36)
   const change = (value: Partial<typeof page>) => {
     setLimit(36)
-    a.go({ ...page, ...value }, true)
+    a.go(searchFilters(page, value), true)
   }
-  if (!h || !p) return <Empty title="请重新打开新版工作台" />
+  if (!h || !p)
+    return (
+      <>
+        <SearchBar />
+        <Empty title="请重新打开新版工作台" />
+      </>
+    )
   const counts = (k: string) => Object.values(h.rows).filter((r) => r.bucket === k).length
   const display = raw ? h.original : h.mix
-  const eligible = a.desk.jobs.filter((j) => h.rows[j.id]?.bucket === scope && relevant(j, query))
+  const matches = searchMatcher(query)
+  const matching = a.desk.jobs.filter(
+    (j) =>
+      h.rows[j.id] && (scope === 'all' || scope === 'mix' || h.rows[j.id].bucket === scope) &&
+      matches([j.company, j.title, j.city, j.direction, j.notes, j.batch, j.jd, j.pay]),
+  )
+  const eligible = matching.filter((job) => !quality || verdict(h.rows[job.id].quality) === quality)
   const weight = (id: string) => (raw ? h.rows[id].base : h.rows[id].priority)
   eligible.sort((x, y) => {
     if (order === 'new') return y.added.localeCompare(x.added)
@@ -473,14 +524,14 @@ export function LearningPage() {
     for (let i = 0; i < Math.max(...groups.map((g) => g.length)); i++)
       for (const group of groups) if (group[i]) eligible[cur++] = group[i]
   }
-  const quantity = (lane: string) => display.filter((id) => h.rows[id].lane === lane).length
+  const quantity = (lane: string) => display.filter((id) => h.rows[id]?.lane === lane).length
   const diff = h.mix.filter((id) => !h.original.includes(id)).length
   const old = Object.values(h.rows).filter((r) => r.bucket === 'open' && !r.seen).length
   const coverage = (key: 'company' | 'segment') => {
     const pick = (j: Job) => (key === 'company' ? j.company : h.rows[j.id].segment)
-    const known = new Set(a.desk.jobs.filter((j) => h.rows[j.id].seen).map(pick))
+    const known = new Set(a.desk.jobs.filter((j) => h.rows[j.id]?.seen).map(pick))
     const fresh = a.desk.jobs.filter(
-      (j) => h.rows[j.id].bucket === 'open' && !known.has(pick(j)) && pick(j) !== '领域待核',
+      (j) => h.rows[j.id]?.bucket === 'open' && !known.has(pick(j)) && pick(j) !== '领域待核',
     )
     return (
       new Set(fresh.filter((j) => display.includes(j.id)).map(pick)).size +
@@ -490,19 +541,21 @@ export function LearningPage() {
   }
   return (
     <>
-      <Heading title="发现岗位" sub="优先看合适的，也保留还没接触过的方向。分数只调整展示顺序。">
+      <SearchBar>
         <Button icon={Settings2} onClick={() => setEdit(true)}>
           排序与学习
         </Button>
-      </Heading>
+      </SearchBar>
+      {h.error && <Notice>当前评分不可用，岗位已保留。{h.error}</Notice>}
       <div className="filter-bar">
         <Pills
-          label="发现分类"
+          label="库内分类"
           value={scope}
-          change={(scope) => change({ scope, query: '' })}
+          change={(scope) => change({ scope, savedQuality: '', query: scope === 'mix' || scope === 'learning' ? '' : query })}
           items={[
-            ['mix', '本轮推荐', h.mix.length],
-            ['open', '全部可看', counts('open')],
+            ['mix', '偏好轮换', h.mix.length],
+            ['all', '全库核对', Object.keys(h.rows).length],
+            ['open', '参与排序', counts('open')],
             ['watch', '待核', counts('watch')],
             ['observe', '观察', counts('observe')],
             ['excluded', '排除与截止', counts('excluded')],
@@ -595,10 +648,19 @@ export function LearningPage() {
               </>
             )}
           </div>
+          <QualityFilter scope={scope === 'mix' ? '全库核对' : '当前范围'}
+            values={matching.map((job) => h.rows[job.id].quality)} value={quality}
+            change={(savedQuality) => change({ scope: scope === 'mix' ? 'all' : scope, savedQuality })} />
+          <EmployerGroups
+            rows={eligible.map((job) => ({
+              id: job.id, company: job.company, title: job.title, quality: h.rows[job.id].quality, job,
+            }))}
+            open={(row) => goJob(a, row.job)}
+          />
           {scope === 'mix' ? (
             <div className="stack">
               <section className="card">
-                <Section title="本轮分布">
+                <Section title="偏好轮换分布">
                   <div className="row">
                     {lanes.map((k) => (
                       <Badge key={k} color={color(k)}>
@@ -611,12 +673,11 @@ export function LearningPage() {
                   <>
                     <Sample original={raw} />
                     <small className="learn-space">
-                      目标分配为 4 个熟悉、3 个相邻、3
-                      个探索，候选不足时用其他合格岗位补位。每轮优先轮换未展示岗位，不因分数低而删除。
+                      偏好分数只用于轮换排序。资格与在招情况请查看各岗的核对结果。
                     </small>
                   </>
                 ) : (
-                  <Empty title="暂无可推荐岗位" desc="未知和存疑岗位在待核区，核实后再纳入推荐。">
+                  <Empty title="暂无可轮换岗位" desc="可查看待核岗位的缺项、原文和条件。">
                     <Button icon={ArrowRight} onClick={() => change({ scope: 'watch' })}>
                       查看待核岗位
                     </Button>
@@ -628,7 +689,7 @@ export function LearningPage() {
                   <More click={() => change({ scope: 'open', section: 'seen' })}>最久未展示</More>
                 </Section>
                 <p>
-                  {old} 个合格岗尚未轮换。与原始权重对比，本轮推荐名单有 {diff} 个不同岗位。
+                  {old} 个参与排序的岗位尚未轮换。与原始权重对比，本轮名单有 {diff} 个不同岗位。
                 </p>
                 <small>
                   新企业入选 {coverage('company')} 家，按岗位名称和方向识别的新领域入选 {coverage('segment')}{' '}
@@ -659,12 +720,12 @@ export function LearningPage() {
                         </strong>
                         <small className="ellipsis">
                           {job.city || '城市待核'} · {money(job.salary)} ·{' '}
-                          {job.check.hard.join('、') || r.why}
+                          {r.quality?.reasons?.[0] || job.check.hard.join('、') || r.why}
                           {job.deadline ? ' · ' + stamp(job.deadline) + ' 截止' : ''}
                         </small>
                       </div>
                       <div>
-                        <Badge color={color(r.lane)}>{r.lane}</Badge>
+                        <QualityBadge quality={r.quality} />
                         <small>{!risk || risk === 'unknown' ? '风险待核' : risk + ' 级'}</small>
                       </div>
                       <div className="learn-score">
@@ -673,6 +734,11 @@ export function LearningPage() {
                       </div>
                     </button>
                     <QuickFeedback job={job} />
+                    <details className="sq-review">
+                      <summary>原文与判断依据 · {r.lane}方向</summary>
+                      <SavedEvidence job={job} quality={r.quality} />
+                      <CompanyExit company={job.company} />
+                    </details>
                   </div>
                 )
               })}

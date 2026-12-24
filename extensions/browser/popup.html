@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>当前页岗位</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header><strong>当前页岗位</strong><span>仅本次读取</span></header>
+  <label for="ticket">粘贴工作台授权</label>
+  <textarea id="ticket" rows="3" maxlength="8200" placeholder="在搜索中心生成 120 秒授权" spellcheck="false" autocomplete="off"></textarea>
+  <div id="scope" aria-live="polite">在浏览器中打开岗位列表，核对网址、筛选条件和页码。</div>
+  <button type="button" id="read" disabled>确认当前页并读取</button>
+  <p id="status" role="status">只读取可见岗位，不翻页、不打开详情。遇到登录或验证会停止。</p>
+  <section id="result" hidden>
+    <label for="reply">将回执带回工作台</label>
+    <textarea id="reply" rows="4" readonly spellcheck="false"></textarea>
+    <button type="button" id="copy">复制回执</button>
+    <small>关闭窗口前请完成复制。粘贴后先预览，再勾选岗位。</small>
+  </section>
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

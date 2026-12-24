@@ -2,9 +2,11 @@
 import argparse, hashlib, json, os, re, subprocess, collections
 from pathlib import Path
 if __package__:
-    from .bridge import benchmark_settings
+    from .bridge import benchmark_settings, instructions_digest
+    from .data import clean
 else:
-    from bridge import benchmark_settings
+    from bridge import benchmark_settings, instructions_digest
+    from data import clean
 
 def local_rules():
     return benchmark_settings()['rules']
@@ -42,28 +44,38 @@ def gate(x,screen):
     if re.search(r'(?:minimum(?: of)?|at least|more than|over|a minimum of)\s+[1-9]\d*\+?\s*years?|(?<!\d)[1-9]\d*\+\s*years?\s+(?:of\s+)?(?:experience|work|in\b)',r,re.I) and not re.search('preferred|plus|new graduate|no experience',r,re.I):return 'reject','任职条件含最低经验年限'
     if re.search(r'(?i)fluency in English|fluent in (?:both )?English|Fluent in Korean|英语听说读写优秀|英语、粤语、普通话均可作为工作语言',r) and not re.search('优先|加分|preferred|a plus',r,re.I):return 'reject','工作语言要求需流利沟通'
     return None
-def short(s,n):
-    return re.sub(r'[\s|\x00-\x1f]+','',s).replace(chr(96),'')[:n]
+def compact(value):
+    """Keep clause boundaries and English spaces, one numbered job per line."""
+    return ' ｜ '.join(' '.join(s.split()) for s in clean(value).splitlines() if s.strip())
+
+
 def extract(x):
-    q=req(x['jd'])
-    chunks=[p.strip(' \t、.-)') for p in re.split('[。\n；;]',q) if len(p.strip())>4] or [q]
-    def order(k):
-        return (sum(bool(re.search(p,chunks[k],re.I))*score for p,score in [
-          (r'专业|本科|硕士|博士|院校|学位|学历|在校|应届|毕业|届|degree|graduate',5),
-          (r'优先|不要求|不限|经验|实习|加分',2),
-          (r'编程|代码|软件开发|Python|SQL|C\+\+|JAVA\b|years?|英语|英文|fluent|experience|驾驶|[1-9]\s*年',6),
-          (r'Codex|Vibe\s*Coding|AI\s*Coding|20[2-3]\d.{0,8}届|毕业.{0,4}年以?内',10),
-          (r'用户|模型|智能体|机器人|AI|业务|方案|销售',1)]),-k)
-    a=sorted(range(len(chunks)),key=order,reverse=True)[:2]
-    def phrase(raw):
-        q=short(raw,200)
-        if len(q)<=64:return q
-        m=re.search('非必需|优先|更佳|加分|不限|无需|亦可|不要求|可放宽',q[41:])
-        return q[:41]+('…'+m[0] if m else '…')
-    first=re.findall(r'官网(?:学历要求|工作年限)：([^。\n]{1,30})',x['jd'][:110])
-    return (' '.join(first)+' ' if first else '')+' / '.join(phrase(chunks[k]) for k in sorted(a))
+    # A preference at the end of a clause can qualify just one of several
+    # requirements. Never relocate it, drop the duties or cut a sentence.
+    return compact(x['jd'])
+
+
 def prompt_for(x):
-    return ' '.join([short(x['company'],9),short(x['title'],40),short(x['city'],32),short(x['batch'],42),extract(x)])
+    fields = [compact(x[k]) for k in ('company', 'title', 'city', 'batch')]
+    return ' · '.join(fields) + ' 【正文】' + extract(x)
+
+
+def pack(items, batch=48, limit=9000):
+    """Bound both the job count and the body size, including 'A1 ' and LF."""
+    if not 1 <= batch <= 26 * 6:
+        raise ValueError('每批需为 1 到 156 岗')
+    packets = []
+    used = 0
+    for item in items:
+        size = len(item['prompt']) + 4
+        if size > limit:
+            raise ValueError(f"岗位 {item['id']} 超过单批上限，需单独复核原文")
+        if not packets or len(packets[-1]) >= batch or used + size > limit:
+            packets.append([])
+            used = 0
+        packets[-1].append(item)
+        used += size
+    return packets
 def main(folder,exe,batch):
     data=json.loads((folder/'catalog.json').read_text('utf8'))
     if len(data)!=5955 or sorted(x['id'] for x in data)!=list(range(1,5956)):raise ValueError('catalog')
@@ -76,16 +88,17 @@ def main(folder,exe,batch):
             continue
         model.append({'id':x['id'],'prompt':prompt_for(x)})
     model.sort(key=lambda x:hashlib.sha256(('hy4-replay-1:'+str(x['id'])).encode()).digest())
-    packets=[]
-    for item in model:
-        if not packets or len(packets[-1])>=batch: packets.append([])
-        packets[-1].append(item)
+    packets=pack(model,batch)
     print('local',collections.Counter(z['decision'] for z in decisions),'for Hy4',len(model),'batches',len(packets),'chars',sum(len(x['prompt']) for x in model))
     if any(folder.glob('receipt-*.json')) or (folder/'results.jsonl').exists() or (folder/'packets.json').exists():raise RuntimeError('Existing replay. Use a new run directory.')
     write(folder/'packets.json',js(packets))
     write(folder/'initial.jsonl',''.join(js(d)+'\n' for d in decisions))
     write(folder/'results.jsonl',(folder/'initial.jsonl').read_text('utf8'))
-    write(folder/'manifest.json',js({'protocol':1,'model':'Hy4 flash','catalog_sha256':hashlib.sha256((folder/'catalog.json').read_bytes()).hexdigest(),'packets_sha256':hashlib.sha256((folder/'packets.json').read_bytes()).hexdigest(),'n':len(rows),'local':len(decisions),'individual':len(model),'batches':len(packets)}))
+    write(folder/'manifest.json',js({'protocol':2,'model':'Hy4 flash',
+        'instructions_sha256':instructions_digest(),
+        'catalog_sha256':hashlib.sha256((folder/'catalog.json').read_bytes()).hexdigest(),
+        'packets_sha256':hashlib.sha256((folder/'packets.json').read_bytes()).hexdigest(),
+        'n':len(rows),'local':len(decisions),'individual':len(model),'batches':len(packets)}))
 if __name__=='__main__':
     p=argparse.ArgumentParser()
     p.add_argument('folder',type=Path);p.add_argument('exe',type=Path);p.add_argument('--batch',type=int,default=48)

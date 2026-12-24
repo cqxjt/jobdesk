@@ -656,3 +656,27 @@ fn batch_authorization_rolls_back_if_one_packet_changed() {
         .iter()
         .all(|j| j["approved"] == false));
 }
+#[test]
+fn search_center_is_separate_from_workspace_and_requires_preview() {
+    let td = tempfile::tempdir().unwrap();
+    let h = crate::service::Host::open(td.path()).unwrap();
+    let before = h.snapshot().unwrap();
+    let send = |v| crate::service::handle(&h, v);
+    let data = send(serde_json::json!({"op":"search_status"})).unwrap();
+    let id = &data["sources"][0]["id"];
+    assert_eq!(data["armed"], false);
+    assert_eq!(data["running"], false);
+    assert!(id.is_string());
+    assert!(send(serde_json::json!({"op":"search_start","mode":"full","ids":[id]})).is_err());
+    assert!(
+        send(serde_json::json!({"op":"search_config","ids":[id],"hours":6,"enabled":true}))
+            .is_err()
+    );
+    assert!(send(serde_json::json!({"op":"search_add","items":[{"url":"http://localhost/jobs","name":"测试"}]})).is_err());
+    send(serde_json::json!({"op":"search_add","items":[{"url":"https://example.org/jobs","name":"测试","tags":"跨行业","category":"其他"}]})).unwrap();
+    let after = h.snapshot().unwrap();
+    assert_eq!(before["revision"], after["revision"]);
+    assert_eq!(before["jobs"], after["jobs"]);
+    assert_eq!(before["files"], after["files"]);
+    assert_eq!(before["scheduling"], after["scheduling"]);
+}

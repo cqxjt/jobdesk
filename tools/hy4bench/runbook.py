@@ -27,9 +27,32 @@ def hold(d):
     if p.exists():
         p.replace(d/'paused-permit.json')
         bridge.log(d,'hold')
+
+def select_regression(parent, target):
+    if target.parent != parent.parent:
+        raise ValueError('回归目录必须与已完成的快照同级')
+    for folder in (parent, target):
+        validate(folder)
+    bridge.paired_snapshot(parent, target.name)
+    bridge.verify_instructions(bridge.read(target/'manifest.json'))
+    hold(target)
+    selection = dict(name=target.name, binding=bridge.read(target/'snapshot-only.json'),
+                     expires=time.time()+3600)
+    path = bridge.selection_file(parent)
+    bridge.write(path.parent, path.name, bridge.line(selection))
+    bridge.log(target,'select_regression')
+
+def clear_selection(parent):
+    bridge.selection_file(parent).unlink(missing_ok=True)
+
 def allow(d,observed):
     if observed!='Hy4 flash@0.00x':raise ValueError('需先核实当前模型及限免标记')
     meta,_,records=validate(d)
+    bridge.verify_instructions(meta)
+    if meta.get('regression'):
+        if not isinstance(bridge.host_for(d, None), bridge.Snapshot):
+            raise ValueError('回归评测仅允许已绑定的快照')
+        bridge.Snapshot(d).coverage()
     i=len(records)+1
     if i>meta['batches']:raise ValueError('本次已完成')
     g=dict(model='Hy4 flash',multiplier='0.00x',through=i,key=secrets.token_hex(3),expires=time.time()+600)
@@ -40,6 +63,8 @@ def export(d,snapshot,target):
     if __package__:from . import report
     else:import report
     meta,base,records=validate(d)
+    if meta.get('regression'):
+        raise ValueError('回归评测请用 regression.py compare，不能覆盖基线')
     if hashlib.sha256((snapshot/'catalog.json').read_bytes()).hexdigest()!=meta['catalog_sha256']:raise ValueError('公开快照已变更')
     if hashlib.sha256((snapshot/'packets.json').read_bytes()).hexdigest()!=meta['packets_sha256']:raise ValueError('报告摘录与试题不一致')
     st=base+[z for group in records for z in group['results']]
@@ -56,11 +81,15 @@ def main():
     c.add_parser('hold')
     c.add_parser('snapshot-only')
     c.add_parser('status')
+    c.add_parser('select-regression').add_argument('target',type=Path)
+    c.add_parser('clear-selection')
     c.add_parser('one').add_argument('--observed',required=True)
     out=c.add_parser('export')
     out.add_argument('snapshot',type=Path);out.add_argument('target',type=Path)
     a=ap.parse_args();d=a.folder
     if a.op=='hold':hold(d)
+    if a.op=='select-regression':select_regression(d,a.target)
+    if a.op=='clear-selection':clear_selection(d)
     if a.op=='snapshot-only':
         validate(d)
         hold(d)

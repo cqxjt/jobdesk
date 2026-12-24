@@ -9,6 +9,9 @@ use jobdesk::{
 use serde_json::{json, Value};
 use std::io::{BufRead, Write};
 fn main() -> Res<()> {
+    if let Some(result) = jobdesk::run_local_worker() {
+        return result;
+    }
     let td = tempfile::tempdir().map_err(|_| "test folder")?;
     let mut lines = std::io::stdin().lock().lines();
     let key = lines
@@ -61,6 +64,26 @@ fn main() -> Res<()> {
         std::fs::copy(td.path().join("mcp-local.bin"), local.join("mcp-local.bin"))
             .map_err(|_| "test discovery")?;
     }
+    if std::env::var_os("JOBDESK_QA_DAILY").is_some() {
+        let stamp = now();
+        let fake = |title: &str| {
+            json!({
+                "title":title,"name":"腾讯校招","city":"上海","pay":"6000-8000",
+                "jd":"负责产品体验、用户反馈收集与互联网产品迭代，参与产品运营。岗位要求：专业不限，不限届，接受应届毕业生。".repeat(3),
+                "first":stamp,"last":stamp,"source_date":stamp
+            })
+        };
+        jobdesk::service::migrate_daily(
+            &host,
+            json!({
+                "pool":{"stamp":stamp,"end":stamp,"items":{
+                    "https://join.qq.com/post_detail.html?postid=-999991":fake("测试产品运营"),
+                    "https://join.qq.com/post_detail.html?postid=-999992":fake("测试售前工程师")
+                }},
+                "originals":{},"blocked":""
+            }),
+        )?;
+    }
     println!("READY");
     let _ = std::io::stdout().flush();
     for line in lines {
@@ -87,7 +110,14 @@ fn main() -> Res<()> {
         };
         let output = if matches!(
             op,
-            "leads_folder"
+            "daily_run"
+                | "daily_open"
+                | "daily_export"
+                | "search_start"
+                | "search_arm"
+                | "worker_codex"
+                | "worker_dsh"
+                | "leads_folder"
                 | "dispatch"
                 | "source"
                 | "timeline"

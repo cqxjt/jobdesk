@@ -1,0 +1,208 @@
+{
+  "schemaVersion": 1,
+  "id": "jobdesk.internet23",
+  "version": "1.0.0",
+  "name": "互联网与科技方向 23 个公开入口",
+  "sources": [
+    {
+      "name": "中国交建",
+      "category": "央国企候选",
+      "tags": [
+        "首轮实测",
+        "北森"
+      ],
+      "url": "https://ccccltd.zhiye.com/"
+    },
+    {
+      "name": "中电36所",
+      "category": "央国企候选",
+      "tags": [
+        "首轮实测",
+        "北森"
+      ],
+      "url": "https://cetc36.zhiye.com/campus/jobs"
+    },
+    {
+      "name": "中国兵器工业集团",
+      "category": "央国企候选",
+      "tags": [
+        "首轮实测",
+        "北森"
+      ],
+      "url": "https://norincogroupzhaopin.zhiye.com/campus/jobs"
+    },
+    {
+      "name": "北汽集团",
+      "category": "央国企候选",
+      "tags": [
+        "首轮实测",
+        "北森"
+      ],
+      "url": "https://baicgroup.zhiye.com/campus/jobs"
+    },
+    {
+      "name": "中国星网网络应用研究院",
+      "category": "央国企候选",
+      "tags": [
+        "首轮实测",
+        "北森"
+      ],
+      "url": "https://cscnrczp.zhiye.com/campus/jobs"
+    },
+    {
+      "name": "腾讯",
+      "category": "大厂与科技企业",
+      "tags": [
+        "首轮实测",
+        "腾讯社招"
+      ],
+      "url": "https://careers.tencent.com/"
+    },
+    {
+      "name": "宇树科技",
+      "category": "大厂与科技企业",
+      "tags": [
+        "首轮实测",
+        "北森"
+      ],
+      "url": "https://unitree.zhiye.com/"
+    },
+    {
+      "name": "赛力斯",
+      "category": "大厂与科技企业",
+      "tags": [
+        "首轮实测",
+        "北森"
+      ],
+      "url": "https://sokon.zhiye.com/"
+    },
+    {
+      "name": "越疆机器人",
+      "category": "科技创新企业",
+      "tags": [
+        "首轮实测",
+        "北森"
+      ],
+      "url": "https://dobot.zhiye.com/campus/jobs"
+    },
+    {
+      "name": "普渡机器人",
+      "category": "科技创新企业",
+      "tags": [
+        "首轮实测",
+        "北森"
+      ],
+      "url": "https://pudutech.zhiye.com/campus/jobs"
+    },
+    {
+      "name": "海柔创新",
+      "category": "科技创新企业",
+      "tags": [
+        "首轮实测",
+        "北森"
+      ],
+      "url": "https://hairobotics.zhiye.com/campus/jobs"
+    },
+    {
+      "name": "优艾智合",
+      "category": "科技创新企业",
+      "tags": [
+        "首轮实测",
+        "北森"
+      ],
+      "url": "https://youibot1.zhiye.com/campus/jobs"
+    },
+    {
+      "name": "清微智能",
+      "category": "科技创新企业",
+      "tags": [
+        "首轮实测",
+        "北森"
+      ],
+      "url": "https://tsingmicro.zhiye.com/campus/jobs"
+    },
+    {
+      "name": "云圣智能",
+      "category": "科技创新企业",
+      "tags": [
+        "首轮实测",
+        "北森"
+      ],
+      "url": "https://ikingtec.zhiye.com/campus/jobs"
+    },
+    {
+      "name": "乐动机器人",
+      "category": "科技创新企业",
+      "tags": [
+        "首轮实测",
+        "北森"
+      ],
+      "url": "https://ldrobot.zhiye.com/campus/jobs"
+    },
+    {
+      "name": "重庆芯联微电子",
+      "category": "科技创新企业",
+      "tags": [
+        "首轮实测",
+        "北森"
+      ],
+      "url": "https://xlmec.zhiye.com/campus/jobs"
+    },
+    {
+      "url": "https://banma.zhiye.com/campus/jobs",
+      "category": "互联网与智能产品",
+      "tags": [
+        "定向搜索"
+      ],
+      "name": "斑马网络"
+    },
+    {
+      "url": "https://wondersharecampus.zhiye.com/campus/jobs",
+      "category": "互联网与智能产品",
+      "tags": [
+        "定向搜索"
+      ],
+      "name": "万兴科技"
+    },
+    {
+      "url": "https://intsig.zhiye.com/campus/jobs",
+      "category": "互联网与智能产品",
+      "tags": [
+        "定向搜索"
+      ],
+      "name": "合合信息"
+    },
+    {
+      "url": "https://shunwang.zhiye.com/campus/jobs",
+      "category": "互联网与智能产品",
+      "tags": [
+        "定向搜索"
+      ],
+      "name": "顺网科技"
+    },
+    {
+      "url": "https://shuhegroup1.zhiye.com/campus/jobs",
+      "category": "互联网与智能产品",
+      "tags": [
+        "定向搜索"
+      ],
+      "name": "数禾科技"
+    },
+    {
+      "url": "https://roborock.zhiye.com/campus/jobs",
+      "category": "互联网与智能产品",
+      "tags": [
+        "定向搜索"
+      ],
+      "name": "石头科技"
+    },
+    {
+      "url": "https://join.qq.com/",
+      "category": "互联网",
+      "tags": [
+        "定向搜索"
+      ],
+      "name": "腾讯校招"
+    }
+  ]
+}

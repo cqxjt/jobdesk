@@ -1,5 +1,5 @@
+use crate::modules::jobs::eligibility;
 use chrono::Local;
-use regex::Regex;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
@@ -80,7 +80,7 @@ impl Default for Rules {
     }
 }
 
-#[derive(Clone, Serialize, Deserialize, Default, Debug)]
+#[derive(Clone, Serialize, Deserialize, Default, Debug, PartialEq)]
 #[serde(default)]
 pub struct Screen {
     pub level: String,
@@ -94,65 +94,7 @@ fn compact(s: &str) -> String {
         .collect::<String>()
         .to_lowercase()
 }
-fn conditions(s: &str) -> Vec<&str> {
-    s.split(['，', ',', '。', ';', '；', '！', '\n', '|', '：'])
-        .filter(|c| !c.is_empty())
-        .collect()
-}
 
-// Apply "not specified" only to the adjacent skill. Missing pay, for example,
-// must not weaken a separate requirement to write code.
-fn undisclosed_code(clause: &str, skill: regex::Match<'_>) -> bool {
-    static BEFORE: std::sync::OnceLock<Regex> = std::sync::OnceLock::new();
-    static AFTER: std::sync::OnceLock<Regex> = std::sync::OnceLock::new();
-    let before = BEFORE.get_or_init(|| {
-        Regex::new(r"(?:未|没有)(?:列明|写明|说明|明确|披露|标明|列出|提及|提到|注明|标注|公开)(?:是否|有无|有|任何|要求|必须|需|要|会|能|应|能够|熟练|掌握|使用|具备|独立|至少|一门|一种|相关|具体|硬性)*$").unwrap()
-    });
-    let after = AFTER.get_or_init(|| {
-        Regex::new(r"^(?:语言|能力|技能|水平|经验|基础|相关|硬性|要求|门槛|条件)*(?:未|没有)(?:列明|写明|说明|明确|披露|标明|列出|提及|提到|注明|标注|公开)").unwrap()
-    });
-    before.is_match(&clause[..skill.start()]) || after.is_match(&clause[skill.end()..])
-}
-
-// A year alone cannot establish the exact number of months since graduation.
-// Keep applicants in the possible window for review, only for an explicit OR.
-fn graduate_alternative(clause: &str) -> Option<u32> {
-    static ALTERNATIVE: std::sync::OnceLock<Regex> = std::sync::OnceLock::new();
-    let window = ALTERNATIVE.get_or_init(|| {
-        Regex::new(r"20[0-9]{2}年?届(?:应届)?(?:毕业生|学生|生)?(?:或者?|/|／)毕业(?:后)?([一二两三123])年以?内").unwrap()
-    });
-    window.captures(clause).map(|m| match &m[1] {
-        "一" | "1" => 1,
-        "二" | "两" | "2" => 2,
-        _ => 3,
-    })
-}
-
-fn internship_or_project() -> &'static Regex {
-    static PROJECT: std::sync::OnceLock<Regex> = std::sync::OnceLock::new();
-    PROJECT.get_or_init(|| {
-        Regex::new(
-            r"实习(?:经历|经验)?(?:或者?|/|／)(?:相关|实际|产品|个人|校园)?项目(?:经历|经验)",
-        )
-        .unwrap()
-    })
-}
-
-fn regex_set() -> &'static Vec<Regex> {
-    static RX: std::sync::OnceLock<Vec<Regex>> = std::sync::OnceLock::new();
-    RX.get_or_init(||[
- r"熟练(掌握|使用)?|掌握|[必需]须|必须|要求|具备|精通|能够使用|至少一|现场|能用|可独立|编写",
- r"(编程|代码|编写程序|程序设计|编写脚本|golang|python|javascript|typescript|java\b|c\+\+|c语言|sql\b|程序开发|算法开发|软件开发|全栈|写脚本)",
- r"(计算机|软件工程|人工智能|信息安全|网络工程|电子信息|数据科学).{0,16}专业|专业.{0,8}(计算机|软件工程|电子信息)|限计算机|计算机类$|信息技术类?专业",
- r"([1-9][0-9]*|[一二两三四五六七八九十])年(?:(及以上|以上|起).{0,30}|.{0,10})(经验|经历)|经验.{0,5}[1-9一二两三四五六七八九十]年|有.+实习经历",
- r"(硕士|研究生|博士)(及以上|学历|以上|起步|起招|毕业|学位)|^仅限(硕士|博士)|^(硕士|博士)$",
- r"英语.{0,8}(口语流利|流利|无障碍|工作语言|熟练听说)|流利.{0,6}英语|英语六级|cet-?6|英文.{0,8}(无障碍|流利|工作语言)",
- r"(985|211|双一流|重点院校|一本院校|本科第一批院校|一本及以上|世界前[0-9]+)(高校|院校|大学|学校|本科|毕业|要求|及以上|$|或)|限(985|211|双一流)",
- r"20[0-9]{2}(?:(?:年|届)?(?:[、，,/／和及或与]|以及|或者)20[0-9]{2})*年?届",
- r"(仅限|必须|限招|要求).{0,8}(机械|财务|外语|英语|法学|土木工程|会计|电气|化学工程|自动化|车辆工程|临床医学|汉语言|国际贸易|市场营销|新闻).{0,6}专业",
- r"(0[-~至—][1-9]|[1-9]年以内|[一二三两]年以内|不限|无[需须]|不要求|经验不作要求|没有.+要求|应届(生)?(亦可|可投|可报|可申请)|无经验|含应届|接受应届|可无经验)"
- ].iter().map(|s|Regex::new(s).expect("built-in pattern")).collect())
-}
 #[test]
 fn structured_experience_outside_jd() {
     let mut job = Job {
@@ -204,332 +146,7 @@ fn broad_engineering_eligibility_stays_visible() {
     );
 }
 pub fn screen(name: &str, jd: &str, r: &Rules) -> Screen {
-    let mut out = Screen::default();
-    let n = compact(name);
-    // Preserve clause boundaries before removing spaces inside each requirement.
-    let s = compact(&jd.replace(['\r', '\n'], "。"))
-        .replace("：未", "未")
-        .replace(":未", "未");
-    let rx = regex_set();
-    let mut hard = |x: &str| {
-        if !out.hard.iter().any(|v| v == x) {
-            out.hard.push(x.to_owned())
-        }
-    };
-    let mut watch = |x: &str| {
-        if !out.watch.iter().any(|v| v == x) {
-            out.watch.push(x.to_owned())
-        }
-    };
-    if n.contains("保险")
-        || r.blocked
-            .split([';', '；', ',', '，', '、', '\n'])
-            .map(compact)
-            .any(|t| !t.is_empty() && n.contains(&t))
-    {
-        hard("命中排除行业或公司")
-    }
-    if r.no_code
-        && has(
-            &n,
-            &[
-                "研发工程师",
-                "开发工程师",
-                "算法工程师",
-                "程序员",
-                "前端开发",
-                "后端开发",
-                "算法研究",
-                "软件开发",
-                "全栈工程师",
-                "数据开发",
-                "软件工程师",
-                "嵌入式工程师",
-            ],
-        )
-    {
-        hard("岗位本身要求开发能力")
-    }
-    if has(&n, &["实习生", "在校实习"]) {
-        hard("在校实习岗位")
-    }
-    let allow_exp = has(
-        &s,
-        &[
-            "接受应届",
-            "应届可投",
-            "应届生可投",
-            "应届生亦可",
-            "应届生可放宽",
-            "应届毕业生可放宽",
-            "经验不限",
-            "无经验可",
-            "含应届",
-        ],
-    );
-    let year = r.year.to_string();
-    // Only a graduation list (e.g. 2026、2027届) or range can establish eligibility.
-    let listed = rx[7].find_iter(&s).any(|m| m.as_str().contains(&year));
-    static YEARS: std::sync::OnceLock<Regex> = std::sync::OnceLock::new();
-    let in_window = YEARS
-        .get_or_init(|| Regex::new(r"(20\d\d)(?:年|届)?[-到至—~～–](20\d\d)年?届").unwrap())
-        .captures_iter(&s)
-        .any(|x| {
-            let lo = x[1].parse::<u32>().unwrap_or(3000);
-            let hi = x[2].parse::<u32>().unwrap_or(0);
-            (lo..=hi).contains(&r.year)
-        });
-    let school_relaxed = has(&s, &["不限学校", "不限制院校", "不限院校", "不限制学校"]);
-    for c in conditions(&s) {
-        let prefer = has(
-            c,
-            &[
-                "优先",
-                "更佳",
-                "加分",
-                "为佳",
-                "非必须",
-                "非必需",
-                "不限于",
-                "不作硬性",
-                "放宽",
-            ],
-        );
-        let negative = has(
-            c,
-            &[
-                "无需",
-                "不要求",
-                "不需要",
-                "非编程",
-                "不涉及",
-                "没有编程要求",
-                "不限",
-                "无硬性",
-                "不必",
-                "免编程",
-                "不限制",
-            ],
-        );
-        if !r.overseas
-            && !negative
-            && !prefer
-            && has(
-                c,
-                &[
-                    "长期驻外",
-                    "常驻海外",
-                    "长期海外派驻",
-                    "常驻国外",
-                    "常驻非洲",
-                    "长期驻非",
-                ],
-            )
-        {
-            hard("要求长期驻外")
-        }
-        if r.no_code && rx[1].is_match(c) && !negative {
-            let unknown = c.split(['但', '且']).all(|part| {
-                rx[1]
-                    .find(part)
-                    .is_none_or(|skill| undisclosed_code(part, skill))
-            });
-            if unknown {
-                watch("编程要求未披露，需核实是否要求独立编程")
-            } else if prefer {
-                watch("编程为加分项，核实是否有现场测试")
-            } else if rx[0].is_match(c)
-                || has(
-                    c,
-                    &[
-                        "编程语言",
-                        "编码能力",
-                        "编程能力",
-                        "编程基础",
-                        "代码能力",
-                        "编程经验",
-                        "代码开发",
-                    ],
-                )
-            {
-                hard("明确要求编程或掌握编程工具")
-            } else {
-                watch("涉及编程词汇，需核实实际工作内容")
-            }
-        }
-        let uncertain = has(
-            c,
-            &[
-                "未列明",
-                "未明确",
-                "未写明",
-                "未注明",
-                "未提及",
-                "未披露",
-                "网传",
-                "据说",
-                "听说",
-                "疑似",
-            ],
-        );
-        if uncertain && (rx[2].is_match(c) || rx[6].is_match(c)) {
-            watch("院校或专业信息待核实");
-        }
-        if c.contains("专业")
-            && has(
-                c,
-                &[
-                    "等理工科",
-                    "等理工类",
-                    "等工科",
-                    "或理工科",
-                    "或其他理工",
-                    "或其他工科",
-                ],
-            )
-            && !negative
-            && !c.contains("环境工程")
-        {
-            watch("列有多个理工科方向，需确认本专业是否在接收范围")
-        }
-        if r.no_code && rx[2].is_match(c) && !negative && !uncertain && !c.contains("环境工程")
-        {
-            if prefer {
-                watch("计算机相关专业优先")
-            } else if has(
-                c,
-                &[
-                    "等理工科",
-                    "等理工类",
-                    "等工科",
-                    "或理工科",
-                    "或其他理工",
-                    "或其他工科",
-                ],
-            ) && !has(c, &["不接受", "不含", "仅限计算机", "只招计算机"])
-            {
-                watch("列有多个理工科方向，需确认本专业是否在接收范围")
-            } else {
-                hard("限计算机等相关专业")
-            }
-        }
-        if rx[8].is_match(c)
-            && !uncertain
-            && !negative
-            && !prefer
-            && !r.major.is_empty()
-            && !c.contains(&r.major)
-        {
-            hard("限定其他专业")
-        }
-        if r.no_experience && !prefer {
-            let experience = internship_or_project().replace_all(c, "项目经验");
-            if experience != c {
-                watch("实习或项目经历均可，需核实项目相关性")
-            }
-            if rx[3].is_match(&experience) && !rx[9].is_match(&experience) && !allow_exp {
-                hard("有最低工作或实习经验要求")
-            }
-        }
-        if rx[4].is_match(c) && !prefer && !c.contains("本科") && !negative {
-            hard("最低学历高于本科")
-        }
-        if rx[5].is_match(c) && !prefer && r.english_support && !negative {
-            hard("英语硬性门槛不符")
-        }
-        if rx[6].is_match(c) && !uncertain && !prefer && !negative && !school_relaxed {
-            hard("明示院校层次限制")
-        }
-        if rx[7].is_match(c) && !in_window && !listed && !prefer && !negative {
-            if let Some(span) = graduate_alternative(c) {
-                let year_now = chrono::Datelike::year(&Local::now()) as u32;
-                if year_now.checked_sub(r.year).is_some_and(|age| age <= span) {
-                    watch("另接受近期毕业生，请按毕业时间和报名日期核对期限")
-                } else {
-                    hard("毕业届别不符")
-                }
-            } else if rx[7]
-                .find(c)
-                .is_some_and(|m| m.as_str() == c.trim_end_matches("毕业生"))
-                || has(
-                    c,
-                    &[
-                        "仅限",
-                        "只招",
-                        "限定",
-                        "限招",
-                        "必须是",
-                        "面向",
-                        "限20",
-                        "仅招",
-                    ],
-                )
-            {
-                hard("毕业届别不符")
-            } else {
-                watch("届别与当前资料不一致")
-            }
-        }
-    }
-    if has(&s, &["本科", "大专", "学历不限"]) {
-        out.fit.push("学历要求包含本科".into())
-    } else {
-        watch("最低学历待核实")
-    }
-    if has(&s, &["不限专业", "专业不限", "不限制专业"])
-        || (!r.major.is_empty() && s.contains(&r.major))
-    {
-        out.fit.push("岗位列出本专业或不限专业".into())
-    } else {
-        watch("专业范围需核实")
-    }
-    if !has(
-        &s,
-        &[
-            "经验不限",
-            "经验无要求",
-            "校招",
-            "校园招聘",
-            "应届",
-            "毕业生",
-            "无需经验",
-            "不限经验",
-            "届",
-        ],
-    ) {
-        watch("经验与届别待核实")
-    }
-    if has(&s, &["外语", "英语", "英文"]) && r.english_support {
-        watch("核实口语使用频率")
-    }
-    if s.contains("保险公司") && !n.contains("保险") {
-        watch("核实实际雇主及行业")
-    }
-    if has(&n, &["环保", "环评", "污水", "环科", "污染治理"]) {
-        watch("环保方向，降低优先级")
-    }
-    if has(&s, &["专业优先", "院校优先", "985", "211", "双一流"]) {
-        watch("核实简历筛选中的学校偏好")
-    }
-    if has(
-        &s,
-        &[
-            "拆装维修",
-            "独立维修",
-            "基础电路",
-            "掌握终端指令",
-            "电路知识",
-        ],
-    ) {
-        watch("核对电子电路、终端或设备维修实操能力，不能仅凭学历判定符合")
-    }
-    out.level = if out.hard.is_empty() {
-        "candidate"
-    } else {
-        "exclude"
-    }
-    .into();
-    out
+    eligibility::screen(name, jd, r)
 }
 #[derive(Clone, Serialize, Deserialize, Default, Debug)]
 #[serde(default)]
@@ -826,11 +443,7 @@ impl Job {
         out
     }
     pub fn refresh(&mut self, r: &Rules) {
-        let mut s = screen(
-            &format!("{} {}", self.company, self.title),
-            &self.requirements(),
-            r,
-        );
+        let mut s = eligibility::evaluate(self, r).to_screen();
         if self.salary == 0 {
             s.watch.push("固定底薪未公开".into())
         } else if self.salary < r.floor {
@@ -860,6 +473,9 @@ impl Job {
         self.check = s;
     }
     pub fn duplicate(&self, other: &Self) -> bool {
+        if crate::catalog::evidence::distinct_notice_rows(self, other) {
+            return false;
+        }
         if self.source != other.source || self.source.is_empty() {
             let year = |v: &str| {
                 v.as_bytes()
@@ -877,7 +493,12 @@ impl Job {
                 let host = u.host_str()?.to_owned();
                 let id = u
                     .query_pairs()
-                    .find(|(k, _)| matches!(k.to_ascii_lowercase().as_str(), "jobid" | "postid"))
+                    .find(|(k, _)| {
+                        matches!(
+                            k.to_ascii_lowercase().as_str(),
+                            "jobid" | "postid" | "jobadid"
+                        )
+                    })
                     .map(|(_, v)| v.into_owned())
                     .or_else(|| {
                         u.path_segments()?

@@ -1,4 +1,5 @@
 use crate::{
+    core::resources::{self, Lane},
     documents,
     domain::*,
     feeds, mailbox, model, providers,
@@ -21,6 +22,12 @@ use std::{
 
 use rfd::{FileDialog, MessageButtons, MessageDialog, MessageDialogResult};
 
+#[path = "modules/search/mod.rs"]
+mod search;
+pub use search::daily::{migrate as migrate_daily, run as run_daily};
+#[cfg(test)]
+#[path = "core/session_tests.rs"]
+mod session_tests;
 #[path = "workers.rs"]
 mod workers;
 pub struct Host {
@@ -28,6 +35,11 @@ pub struct Host {
     pub folder: PathBuf,
 }
 struct Shared {
+    search: search::Runtime,
+    observation: crate::core::observation::Session,
+    preview: Option<(std::time::Instant, Value)>,
+    session: Arc<()>,
+    mail_request: Arc<()>,
     worker: Option<Arc<Signal>>,
     dsh_called: Option<(String, Instant)>,
     vault: Vault,
@@ -55,6 +67,11 @@ impl Host {
         let locked = !vault.secret("pin")?.is_empty();
         Ok(Host {
             inner: Arc::new(Mutex::new(Shared {
+                search: Default::default(),
+                observation: Default::default(),
+                preview: None,
+                session: Arc::new(()),
+                mail_request: Arc::new(()),
                 worker: None,
                 dsh_called: None,
                 vault,
@@ -83,6 +100,56 @@ impl Host {
     fn edit<T>(&self, f: impl FnOnce(&mut Workspace, &mut Blobs) -> Res<T>) -> Res<T> {
         self.access()?.vault.change(f)
     }
+    fn same_session(&self, session: &Arc<()>) -> Res<MutexGuard<'_, Shared>> {
+        let g = self.access()?;
+        if !Arc::ptr_eq(session, &g.session) {
+            return Err("工作台已重新锁定或恢复，请重新核对".into());
+        }
+        Ok(g)
+    }
+    fn mail_result(&self, session: &Arc<()>, request: &Arc<()>) -> Res<MutexGuard<'_, Shared>> {
+        let g = self.same_session(session)?;
+        if !Arc::ptr_eq(request, &g.mail_request) {
+            return Err("收件请求已失效，请重新同步".into());
+        }
+        Ok(g)
+    }
+    // These commands may launch a local worker. It must run without the
+    // shared lock. Both the unlocked session and the basis must still match.
+    fn prepare_edit<T>(&self, f: impl FnOnce(&mut Workspace, &mut Blobs) -> Res<T>) -> Res<T> {
+        let (session, mut state) = {
+            let g = self.access()?;
+            (g.session.clone(), g.vault.state.clone())
+        };
+        let mut blobs = Vec::new();
+        let result = f(&mut state, &mut blobs)?;
+        let mut g = self.access()?;
+        if !Arc::ptr_eq(&session, &g.session) {
+            return Err("工作台已重新锁定或恢复，未保存此次修改".into());
+        }
+        g.vault.commit(state, blobs)?;
+        Ok(result)
+    }
+    fn read_document(&self, id: &str, style: bool) -> Res<Value> {
+        let (session, kind, bytes) = {
+            let g = self.access()?;
+            (
+                g.session.clone(),
+                g.vault.state.doc(id)?.kind.clone(),
+                g.vault.bytes(id)?,
+            )
+        };
+        let result = match (style, kind.as_str()) {
+            (true, "docx") => json!(documents::sample_style(&bytes)?),
+            (true, _) => return Err("请选择 Word 文档".into()),
+            (false, "docx") => json!({"kind":"docx","text":documents::docx_text(&bytes)?}),
+            _ => json!({"kind":"pdf","data":B64.encode(bytes)}),
+        };
+        if !Arc::ptr_eq(&session, &self.access()?.session) {
+            return Err("本次预览已失效，请重新打开".into());
+        }
+        Ok(result)
+    }
     pub(crate) fn mcp_call(&self, req: &Value) -> Res<Value> {
         let mut g = self.access()?;
         let Shared { mcp, vault, .. } = &mut *g;
@@ -94,16 +161,18 @@ impl Host {
         }
     }
     pub fn snapshot(&self) -> Res<Value> {
-        let g = self.any()?;
+        let mut g = self.any()?;
         if g.locked {
             return Ok(json!({"locked":true}));
         }
+        let session = g.session.clone();
+        let view = g.vault.state.clone();
+        let exits = g.vault.records(|tx| search::formal_exits(tx, &view.jobs));
         let v = &g.vault;
-        let s = &v.state;
+        let s = &view;
         let mut out = serde_json::to_value(s).map_err(|_| "读取资料失败")?;
         out["scheduling"] = crate::queue::overview(s);
         out["scheduling"]["codex"] = json!(g.worker.is_some());
-        out["learned"] = crate::learning::overview(s);
         out["lab"] = crate::lab::overview(s);
         if let Some(obj) = out.as_object_mut() {
             obj.remove("queue");
@@ -136,6 +205,8 @@ impl Host {
         out["search_profile"] = json!(providers::preferred(s));
         out["folder"] = json!(self.folder.to_string_lossy());
         out["db_version"] = json!(rusqlite::version());
+        drop(g);
+        out["learned"] = crate::learning::overview_with_exits(s, exits.as_ref().ok());
         let routes = s.simulate(out["has_mail"] == true);
         for (i, j) in s.jobs.iter().enumerate() {
             let dest = &mut out["jobs"][i];
@@ -144,6 +215,10 @@ impl Host {
             dest["sig"] = json!(s.signature(&j.id).unwrap_or_default());
             dest["blockers"] = json!(s.blockers(j));
             dest["approved"] = json!(s.can_dispatch(&j.id));
+        }
+        let current = self.any()?;
+        if current.locked || !Arc::ptr_eq(&session, &current.session) {
+            return Ok(json!({"locked":true}));
         }
         Ok(out)
     }
@@ -242,7 +317,7 @@ fn picker(host: &Host, v: &Value, mail: bool) -> Res<Value> {
         }
         payload.push((name, data));
     }
-    host.edit(|s, b| {
+    host.prepare_edit(|s, b| {
         let mut ids = vec![];
         let mut count = 0;
         for (name, data) in payload {
@@ -308,7 +383,7 @@ fn import_pasted(host: &Host, v: &Value) -> Res<Value> {
     if get(v, "sig")? != digest {
         return Err("内容已改变，请重新查看岗位列表".into());
     }
-    host.edit(|s, b| {
+    host.prepare_edit(|s, b| {
         let mut run = Run {
             id: uid(),
             at: now(),
@@ -341,9 +416,23 @@ fn launch(
     std::thread::Builder::new()
         .name("jobdesk-request".into())
         .spawn(move || {
+            crate::task::bind_request(signal.clone());
             let answer = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                 signal.check()?;
-                work(&signal)
+                let prepare = work(&signal)?;
+                signal.check()?;
+                let mut state = {
+                    let shared = weak.upgrade().ok_or("工作台已关闭")?;
+                    let g = shared.lock().map_err(|_| "工作台已锁定")?;
+                    if g.locked || !g.task.as_ref().is_some_and(|t| t.id == id && t.active()) {
+                        return Err("任务已失效".into());
+                    }
+                    g.vault.state.clone()
+                };
+                let mut blobs = Vec::new();
+                let value = prepare(&mut state, &mut blobs)?;
+                signal.check()?;
+                Ok((state, blobs, value))
             }))
             .unwrap_or_else(|_| Err("远程任务中断，请重试。".into()));
             let Some(inner) = weak.upgrade() else { return };
@@ -359,7 +448,10 @@ fn launch(
                 return;
             }
             let result = answer
-                .and_then(|commit| vault.change(commit))
+                .and_then(|(state, blobs, value)| {
+                    vault.commit(state, blobs)?;
+                    Ok(value)
+                })
                 .and_then(|result| match result["error"].as_str() {
                     Some(e) => Err(e.to_string()),
                     None => Ok(result),
@@ -384,6 +476,7 @@ fn model_call(host: &Host, v: &Value, test: bool) -> Res<Value> {
     };
     if test {
         return launch(host, &mut g, "test", move |signal| {
+            let _slot = resources::reserve(Lane::Model, || signal.check())?;
             let result = model::test_with(&p, &key, signal);
             Ok(Box::new(move |s, _| {
                 providers::set_status(
@@ -406,7 +499,10 @@ fn model_call(host: &Host, v: &Value, test: bool) -> Res<Value> {
     }
     let origin = s.job(&id).ok().map(|j| (j.version, j.doc.clone()));
     launch(host, &mut g, kind, move |signal| {
-        let answer = model::ask(&p, &key, &prompt, signal)?;
+        let answer = {
+            let _slot = resources::reserve(Lane::Model, || signal.check())?;
+            model::ask(&p, &key, &prompt, signal)?
+        };
         let items = if prompt.purpose == "search" {
             Some(model::candidates(&answer, &p)?)
         } else {
@@ -477,7 +573,7 @@ fn finish_filter(
 fn dispatch(host: &Host, v: &Value, id: &str) -> Res<Value> {
     let channel = get(v, "channel")?;
     let sig = get(v, "sig")?;
-    let (j, d, user, bytes, key) = {
+    let (j, d, user, bytes, key, session) = {
         let g = host.access()?;
         let s = &g.vault.state;
         let j = s.job(id)?;
@@ -490,6 +586,7 @@ fn dispatch(host: &Host, v: &Value, id: &str) -> Res<Value> {
             s.mailbox.clone(),
             g.vault.bytes(&j.doc)?,
             g.vault.secret("mail")?,
+            g.session.clone(),
         )
     };
     let web = channel == "web";
@@ -526,7 +623,10 @@ fn dispatch(host: &Host, v: &Value, id: &str) -> Res<Value> {
     ) {
         return Ok(json!({"cancelled":true}));
     }
-    let packet = host.edit(|s, _| s.begin_dispatch(id, channel, sig))?;
+    let packet = host
+        .same_session(&session)?
+        .vault
+        .change(|s, _| s.begin_dispatch(id, channel, sig))?;
     let result = if web {
         open_web(&j.source)
             .map(|_| "已请求打开官网。请在官网完成申请，再回工作台核实回执。".to_string())
@@ -538,7 +638,7 @@ fn dispatch(host: &Host, v: &Value, id: &str) -> Res<Value> {
         Ok(s) => s,
         Err(e) => format!("{e}。状态保持待核实，请勿重复发送。"),
     };
-    host.edit(|s, _| {
+    host.same_session(&session)?.vault.change(|s, _| {
         s.event(id, "渠道反馈", &outcome, sig);
         Ok(())
     })?;
@@ -559,9 +659,53 @@ pub fn handle(host: &Host, v: Value) -> Res<Value> {
     }
     drop(host.access()?);
     match op {
+        "observation_begin" => {
+            let mut g = host.access()?;
+            g.preview = None;
+            return g.observation.begin(&v);
+        }
+        "observation_cancel" => {
+            let mut g = host.access()?;
+            g.observation = Default::default();
+            g.preview = None;
+            return Ok(Value::Null);
+        }
+        "observation_preview" => {
+            let ticket = host.access()?.observation.consume()?;
+            let preview = ticket.preview(&v["reply"])?;
+            let mut g = host.access()?;
+            ticket.check()?;
+            if preview["preview"]["op"] == "jobs.observed" && preview["url"].is_string() {
+                g.preview = Some((std::time::Instant::now(), preview.clone()));
+            }
+            return Ok(preview);
+        }
+        "module_status" => {
+            let after = v
+                .get("after")
+                .map(|n| n.as_i64().ok_or("变更位置无效"))
+                .transpose()?;
+            let g = host.access()?;
+            return Ok(
+                json!({"storage":crate::core::storage::VERSION,"revision":g.vault.state.revision,
+                "feed":g.vault.events(after)?,"workers":resources::status()}),
+            );
+        }
+        name if name.starts_with("daily_") => return search::daily::handle(host, &v),
+        name if search::handles(name) => return search::dispatch(host, &v),
         "bench_status" => return crate::bench::status(&v),
+        "learn_rotate" => {
+            return host.prepare_edit(|s, _| {
+                let exits = host
+                    .access()?
+                    .vault
+                    .records(|tx| search::formal_exits(tx, &s.jobs))?;
+                crate::learning::rotate_view(s, v["original"] == true, &exits)?;
+                Ok(json!({}))
+            })
+        }
         name if name.starts_with("learn_") => {
-            return host.edit(|s, _| crate::learning::handle(s, &v))
+            return host.prepare_edit(|s, _| crate::learning::handle(s, &v))
         }
         name if name.starts_with("risk_") => return host.edit(|s, _| crate::risk::handle(s, &v)),
         "worker_codex" | "worker_dsh" => return workers::start(host, &v),
@@ -645,6 +789,10 @@ pub fn handle(host: &Host, v: Value) -> Res<Value> {
                 return Err("请先在数据安全页设置工作台口令".into());
             }
             g.task = None;
+            g.observation = Default::default();
+            g.preview = None;
+            g.session = Arc::new(());
+            search::stop(&mut g);
             g.mcp.reset();
             if let Some(worker) = g.worker.take() {
                 worker.stop()
@@ -655,15 +803,7 @@ pub fn handle(host: &Host, v: Value) -> Res<Value> {
             let n = host.access()?.vault.verify_files()?;
             return Ok(json!({"count":n}));
         }
-        "preview" => {
-            let g = host.access()?;
-            let f = g.vault.state.doc(id)?;
-            let bytes = g.vault.bytes(id)?;
-            if f.kind == "docx" {
-                return Ok(json!({"kind":"docx","text":documents::docx_text(&bytes)?}));
-            }
-            return Ok(json!({"kind":"pdf","data":B64.encode(bytes)}));
-        }
+        "preview" => return host.read_document(id, false),
         "export" => {
             let (file, bytes) = {
                 let g = host.access()?;
@@ -696,8 +836,8 @@ pub fn handle(host: &Host, v: Value) -> Res<Value> {
             open_web(&url)?;
         }
         "tailor_analyze" => return crate::tailoring::analyze(&host.access()?.vault.state, id),
-        "tailor_save" => return host.edit(|s, b| crate::tailoring::save(s, b, &v)),
-        "tailor_template" => return crate::tailoring::template(&host.access()?.vault, id),
+        "tailor_save" => return host.prepare_edit(|s, b| crate::tailoring::save(s, b, &v)),
+        "tailor_template" => return host.read_document(id, true),
         "draft_text" => {
             let g = host.access()?;
             let s = &g.vault.state;
@@ -708,7 +848,7 @@ pub fn handle(host: &Host, v: Value) -> Res<Value> {
         }
         "save_draft" => {
             let text = get(&v, "text")?;
-            let doc = host.edit(|s, b| {
+            let doc = host.prepare_edit(|s, b| {
                 if s.job(id)?.version != v["version"].as_u64().ok_or("岗位版本错误")? {
                     return Err("材料已变更，请重新查看".into());
                 }
@@ -773,9 +913,12 @@ pub fn handle(host: &Host, v: Value) -> Res<Value> {
             if op == "test_backup" {
                 return Ok(json!({"text":format!("已验证备份，{info}。现有资料未改变。")}));
             }
-            if !confirm_native("确认替换当前资料",&format!("备份有{info}。将用刚才的备份口令保存一份当前库的回退副本，替换后需要重设模型、邮箱和工作台口令。是否恢复？")){return Ok(json!({"cancelled":true}))}
+            if !confirm_native("确认替换当前资料",&format!("备份有{info}。将用刚才的备份口令保存一份当前库的回退副本，替换后需要重设模型、邮箱和工作台口令。本机搜索缓存会保留，登记来源的定时授权会撤销。是否恢复？")){return Ok(json!({"cancelled":true}))}
             let mut g = host.access()?;
             g.task = None;
+            g.observation = Default::default();
+            g.preview = None;
+            g.session = Arc::new(());
             let recovery = g.vault.backup(pass)?;
             let dest = host.folder.join(format!("rollback-{}.jdbak", uid()));
             write_unique(&dest, &recovery)?;
@@ -783,10 +926,16 @@ pub fn handle(host: &Host, v: Value) -> Res<Value> {
             if let Some(w) = g.worker.take() {
                 w.stop()
             }
+            search::stop(&mut g);
             g.vault.restore(s, docs)?;
             g.mcp.reset();
+            let warning = if g.vault.records(search::disable_plans).is_err() {
+                "定时授权已撤销，未能重置来源配置。下次开启前请核对。"
+            } else {
+                ""
+            };
             return Ok(
-                json!({"text":format!("已恢复。请重新配置口令与连接。回退备份保存在 {}",dest.display())}),
+                json!({"text":format!("已恢复。{warning}请重新配置口令与连接。回退备份保存在 {}",dest.display())}),
             );
         }
         "task_status" | "cancel_task" => {
@@ -806,6 +955,8 @@ pub fn handle(host: &Host, v: Value) -> Res<Value> {
             if v["online"] == true {
                 let mut g = host.access()?;
                 let list = g.vault.state.feeds.clone();
+                g.vault
+                    .records(|tx| search::ensure_feeds_allowed(tx, &list))?;
                 let scheduled = v.get("scheduled_sources").is_some();
                 if scheduled {
                     let requested: Vec<(String, String)> = load(&v, "scheduled_sources")?;
@@ -821,6 +972,7 @@ pub fn handle(host: &Host, v: Value) -> Res<Value> {
                 }
                 let dir = host.folder.clone();
                 return launch(host, &mut g, "feeds", move |signal| {
+                    let _slot = resources::reserve(Lane::Search, || signal.check())?;
                     let fetches = feeds::snapshot_sources(&list, signal)?;
                     Ok(Box::new(move |s, b| {
                         if scheduled {
@@ -836,7 +988,7 @@ pub fn handle(host: &Host, v: Value) -> Res<Value> {
                     }))
                 });
             }
-            return host.edit(|s, b| finish_filter(s, b, &host.folder, local, vec![]));
+            return host.prepare_edit(|s, b| finish_filter(s, b, &host.folder, local, vec![]));
         }
         "leads_folder" => {
             use std::os::windows::process::CommandExt;
@@ -894,7 +1046,8 @@ pub fn handle(host: &Host, v: Value) -> Res<Value> {
             if token.len() > 256 || token.contains(['\n', '\r']) {
                 return Err("授权码格式无效".into());
             }
-            host.edit(|s, b| {
+            let mut g = host.access()?;
+            g.vault.change(|s, b| {
                 if user.is_empty() || s.mailbox != user || !token.is_empty() {
                     b.push((
                         "secret:mail".to_string(),
@@ -912,15 +1065,19 @@ pub fn handle(host: &Host, v: Value) -> Res<Value> {
                 s.event("", "更新邮箱", "授权码不进入备份", "");
                 Ok(())
             })?;
+            g.mail_request = Arc::new(());
         }
         "sync_mail" => {
-            let (user, key, names) = {
-                let g = host.access()?;
+            let (user, key, names, session, request) = {
+                let mut g = host.access()?;
+                g.mail_request = Arc::new(());
                 let s = &g.vault.state;
                 (
                     s.mailbox.clone(),
                     g.vault.secret("mail")?,
                     s.jobs.iter().map(|j| j.company.clone()).collect::<Vec<_>>(),
+                    g.session.clone(),
+                    g.mail_request.clone(),
                 )
             };
             let cursor: Option<mailbox::MailCursor> = if v["cursor"].is_null() {
@@ -930,11 +1087,12 @@ pub fn handle(host: &Host, v: Value) -> Res<Value> {
             };
             let history = cursor.is_some();
             let result = mailbox::read_qq_page(&user, &key, &names, cursor);
+            let mut g = host.mail_result(&session, &request)?;
             if let Err(e) = result {
                 if history {
                     return Err(e);
                 }
-                host.edit(|s, _| {
+                g.vault.change(|s, _| {
                     if s.mailbox == user {
                         s.mail_status = e.clone()
                     }
@@ -947,7 +1105,7 @@ pub fn handle(host: &Host, v: Value) -> Res<Value> {
                 next,
                 checked,
             } = result?;
-            let count = host.edit(|s, _| {
+            let count = g.vault.change(|s, _| {
                 if user != s.mailbox {
                     return Err("邮箱已修改，请重新同步".into());
                 }
@@ -978,7 +1136,7 @@ pub fn handle(host: &Host, v: Value) -> Res<Value> {
         "dispatch" => return dispatch(host, &v, id),
         "create" => {
             let id = host.edit(|s, _| {
-                let id = s.add_job(load(&v, "job")?)?;
+                let id = s.add_manual_job(load(&v, "job")?)?;
                 s.event(&id, "新建岗位", "手工登记", "");
                 Ok(id)
             })?;

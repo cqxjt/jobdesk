@@ -140,3 +140,38 @@
     flex: 1 0 100%;
   }
 }
+/* Keep all fourteen destinations visible in the narrow desktop header. */
+@media (max-width: 935px) {
+  .shell .sidebar {
+    height: auto;
+    min-height: 62px;
+    align-items: center;
+  }
+  .shell .sidebar .brand {
+    height: auto;
+  }
+  .shell .sidebar nav {
+    display: grid;
+    flex: 1;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 0;
+  }
+  .shell .sidebar .nav-part {
+    display: contents;
+  }
+  .shell .sidebar .nav-part button {
+    min-height: 30px;
+    justify-content: center;
+    padding: 4px 1px;
+    font-size: 12.5px;
+  }
+}
+@media (max-width: 750px) {
+  .shell .sidebar .brand {
+    font-size: 0;
+    gap: 0;
+  }
+  .shell .sidebar nav {
+    grid-template-columns: repeat(auto-fit, minmax(70px, 1fr));
+  }
+}

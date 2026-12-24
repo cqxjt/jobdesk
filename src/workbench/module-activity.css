@@ -1,0 +1,58 @@
+.module-activity.card {
+  grid-column: 1 / -1;
+}
+.module-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 32px;
+  align-items: start;
+}
+.module-history {
+  padding-left: 24px;
+  border-left: 1px solid var(--line);
+  min-width: 0;
+}
+.module-history h3 {
+  padding: 6px 0;
+  font-size: 13px;
+}
+@media (max-width: 1060px) {
+  .module-columns {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .module-history {
+    padding-left: 0;
+    border: none;
+  }
+}
+.module-activity table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.module-activity :is(th, td) {
+  border-bottom: 1px solid var(--line);
+  padding: 7px 4px;
+  text-align: right;
+}
+.module-activity th {
+  color: var(--muted);
+  font-weight: 500;
+}
+.module-activity :is(th, td):first-child {
+  text-align: left;
+}
+.module-activity .module-change {
+  display: grid;
+  align-items: baseline;
+  gap: 8px;
+  grid-template-columns: minmax(42px, auto) minmax(72px, auto) 1fr;
+  padding: 6px 0;
+  font-size: 13px;
+}
+.module-activity .module-change span {
+  text-align: right;
+  color: var(--muted);
+}

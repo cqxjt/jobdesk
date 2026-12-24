@@ -1,9 +1,16 @@
-import { useState, useEffect, useRef, useCallback, Component, type ReactNode } from 'react'
+import {
+  useState,
+  useEffect,
+  useRef,
+  useCallback,
+  Component,
+  type ComponentType,
+  type ReactNode,
+} from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   PanelsTopLeft,
-  Radar,
-  Compass,
+  Search,
   GraduationCap,
   Mail,
   BriefcaseBusiness,
@@ -41,10 +48,25 @@ import { Dialogs } from './dialogs'
 import { TaskStrip, useTask } from './tasks'
 import brand from '../src-tauri/icons/icon.svg'
 import './style.css'
-import { QueuePage } from './queue'
-import { LearningPage } from './learning'
+import { SearchWorkspace } from './workbench/SearchWorkspace'
+import { PageBoundary } from './workbench/pages'
 import { LabPage } from './lab'
 import './wide.css'
+
+const pages: Record<Tab, ComponentType> = {
+  today: Today,
+  search: SearchWorkspace,
+  inbox: Inbox,
+  jobs: Jobs,
+  review: Jobs,
+  applications: Jobs,
+  tracking: TrackingCenter,
+  docs: Library,
+  manager: Operations,
+  lab: LabPage,
+  settings: Preferences,
+  security: Security,
+}
 
 const nav: [Tab, LucideIcon][][] = [
   [
@@ -52,8 +74,7 @@ const nav: [Tab, LucideIcon][][] = [
     ['inbox', Mail],
   ],
   [
-    ['wide', Radar],
-    ['discover', Compass],
+    ['search', Search],
     ['jobs', BriefcaseBusiness],
     ['review', FileCheck2],
     ['applications', ClipboardList],
@@ -208,8 +229,8 @@ function Desktop() {
           ...memory.current.slice(-29),
           { p: page, scroll: main.current?.scrollTop || 0 },
         ]
-        main.current?.scrollTo(0, 0)
       }
+      if (!replace || p.searchView !== page.searchView) main.current?.scrollTo(0, 0)
       setPage(p)
       setDialog(null)
     },
@@ -244,6 +265,8 @@ function Desktop() {
         'backup',
         'test_backup',
         'draft_text',
+        'daily_open',
+        'daily_export',
       ].includes(op)
       try {
         const result = await rpc<Result | null>(op, fields)
@@ -315,31 +338,7 @@ function Desktop() {
     inbox: desk.messages.filter((m) => !m.read).length,
     review: desk.jobs.filter(isQueue).length,
   }
-  const content = page.job ? (
-    <Details key={page.job} />
-  ) : page.tab === 'wide' ? (
-    <QueuePage />
-  ) : page.tab === 'discover' ? (
-    <LearningPage />
-  ) : page.tab === 'lab' ? (
-    <LabPage />
-  ) : page.tab === 'today' ? (
-    <Today />
-  ) : page.tab === 'inbox' ? (
-    <Inbox />
-  ) : page.tab === 'tracking' ? (
-    <TrackingCenter />
-  ) : page.tab === 'docs' ? (
-    <Library />
-  ) : page.tab === 'settings' ? (
-    <Preferences />
-  ) : page.tab === 'security' ? (
-    <Security />
-  ) : page.tab === 'manager' ? (
-    <Operations />
-  ) : (
-    <Jobs key={page.tab} />
-  )
+  const CurrentPage = page.job ? Details : pages[page.tab]
   return (
     <DeskContext.Provider
       value={{
@@ -407,7 +406,12 @@ function Desktop() {
             <div className="content">
               <FeedSession>
                 <TrackingSession key={desk.mailbox} reload={reload}>
-                  {content}
+                  <PageBoundary
+                    key={page.job ? 'job:' + page.job : page.tab}
+                    title={page.job ? '岗位详情' : tabs[page.tab]}
+                  >
+                    <CurrentPage />
+                  </PageBoundary>
                 </TrackingSession>
               </FeedSession>
             </div>

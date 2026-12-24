@@ -90,8 +90,319 @@ def test(page):
  has('今天')
  assert state()['mode']=='review' and len(state()['jobs'])==8
  snap('home')
+ def enter_search():
+  nav('岗位搜索')
+  page.get_by_role('heading',level=1,name='岗位搜索',exact=True).wait_for()
+ def search_view(t):
+  sources=('企业管理','来源管理','新发现','来源包','订阅来源')
+  tasks=('每日设置','公告导入','浏览器采集','模型辅助','定时与故障','运行记录')
+  if t in sources+tasks:
+   click('企业与来源' if t in sources else '采集与任务')
+   page.locator('.find-pop').get_by_role('button',name=t,exact=True).click()
+  else:
+   if btn('返回列表').is_visible():click('返回列表')
+   page.locator('.find-scopes').get_by_role('button',name=t,exact=True).click()
+ if os.environ.get('JOBDESK_QA_HUB')=='1':
+  sidebar=page.locator('nav[aria-label=工作台]')
+  assert sidebar.get_by_role('button',name='岗位搜索',exact=True).count()==1,'expected one unified search entry'
+  for x in ['每日搜岗','搜索中心','广撒网搜岗','发现岗位']:
+   assert not sidebar.get_by_text(x,exact=True).count(),x
+  before=state()
+  page.evaluate("""()=>{const host=window.__TAURI_INTERNALS__, send=host.invoke;window.ops=[]
+   host.invoke=(cmd,args)=>{window.ops.push(args.request.op);return send(cmd,args)}}""")
+  page.locator('.today-title button').filter(has_text='岗位搜索').click()
+  has('测试产品运营')
+  assert page.locator('h1').all_text_contents()==['岗位搜索']
+  for width,height in [(1280,795),(1024,670),(950,640),(830,570)]:
+   page.set_viewport_size(dict(width=width,height=height))
+   snap('hub-'+str(width))
+   click('企业与来源')
+   pop=page.locator('.find-pop')
+   pop.wait_for()
+   bounds=pop.bounding_box()
+   assert bounds['x']>=0 and bounds['x']+bounds['width']<=width and bounds['y']+bounds['height']<=height,bounds
+   snap('tools-'+str(width))
+   page.keyboard.press('Escape')
+   pop.wait_for(state='hidden')
+   assert btn('企业与来源').evaluate('el=>el===document.activeElement')
+  page.set_viewport_size(dict(width=1280,height=795))
+  field=page.get_by_role('searchbox')
+  field.fill('产品 运营 +上海')
+  assert page.locator('.day-results article').count()==1
+  field.fill('产品，运营 +广州')
+  has('此范围暂无岗位')
+  field.fill('产品运营')
+  page.get_by_label('有数字薪资').check()
+  search_view('采集库');has('未匹配到岗位')
+  assert field.input_value()=='产品运营'
+  search_view('来源管理')
+  btn('登记来源').wait_for()
+  click('返回列表');has('未匹配到岗位')
+  assert field.input_value()=='产品运营'
+  search_view('库内匹配')
+  btn('排序与学习').wait_for()
+  assert field.input_value()=='产品运营'
+  page.locator('[aria-label="库内分类"] button').filter(has_text='已投及归档').click()
+  field.fill('运营，直播 +厦门')
+  item=page.locator('.learn-open')
+  assert item.count()==1
+  item.first.click()
+  has('岗位简介')
+  page.locator('.crumb button').click()
+  btn('排序与学习').wait_for()
+  assert field.input_value()=='运营，直播 +厦门' and item.count()==1
+  field.fill('产品运营')
+  search_view('本轮岗位')
+  has('测试产品运营')
+  assert field.input_value()=='产品运营' and page.get_by_label('有数字薪资').is_checked()
+  for view,expected in [('每日设置','暂停搜岗'),('模型辅助','单次检索'),('订阅来源','添加来源'),('浏览器采集','生成一次性授权'),('定时与故障','开启本次定时'),('运行记录','暂无运行记录')]:
+   search_view(view)
+   has(expected)
+   assert page.locator('h1').all_text_contents()==['岗位搜索']
+   snap('tool-'+view)
+  click('返回列表');has('测试产品运营')
+  nav('岗位库')
+  page.locator('.page-header').get_by_role('button',name='岗位搜索',exact=True).click()
+  has('测试产品运营')
+  assert not field.input_value()
+  assert not page.get_by_label('有数字薪资').is_checked()
+  assert not outsiders and not errors and not overflows,(outsiders,errors,overflows)
+  ops=page.evaluate('window.ops')
+  assert not set(ops).intersection({'daily_run','queue_start','search_start','search_arm','dispatch','ask','run','search_import','daily_add','worker_codex','worker_dsh'}),ops
+  after=state()
+  for key in ('jobs','scheduling','files','packets','revision'):assert before[key]==after[key],key
+  assert Local.calls==0
+  print('PASS one search route; scopes, filters, menus, toolbar, keyboard, return, layouts and read-only navigation',flush=True)
+  return
+ if os.environ.get('JOBDESK_QA_DAILY')=='1':
+  page.locator('.today-title button').filter(has_text='岗位搜索').click()
+  page.get_by_role('heading',name='企业推荐',exact=False).wait_for()
+  has('测试产品运营')
+  assert not page.get_by_text('测试售前工程师').count()
+  for w,h in [(1280,795),(950,640),(830,570)]:
+   page.set_viewport_size(dict(width=w,height=h))
+   snap('daily-'+str(w))
+  page.set_viewport_size(dict(width=1280,height=795))
+  click('每日设置')
+  click('暂停搜岗');has('恢复搜岗')
+  click('恢复搜岗');has('暂停搜岗')
+  click('返回列表')
+  click('查看岗位')
+  assert not btn('加入岗位库').is_enabled()
+  click('预览简历')
+  page.locator('dialog .day-text').wait_for()
+  assert btn('另存 Word').is_enabled()
+  click('返回岗位');click('忽略此岗')
+  has('此范围暂无岗位')
+  click('已忽略 1');click('恢复');has('还没有忽略的岗位');dismiss()
+  nav('今日安排');enter_search()
+  page.get_by_role('searchbox').fill('产品运营')
+  click('查看岗位')
+  page.locator('dialog input[type=checkbox]').check()
+  click('加入岗位库')
+  page.wait_for_timeout(450)
+  assert len(state()['jobs'])==9
+  page.locator('.crumb button').click()
+  has('测试产品运营')
+  assert page.get_by_role('searchbox').input_value()=='产品运营'
+  click('查看岗位')
+  btn('查看库内记录').wait_for()
+  dismiss()
+  assert not outsiders and not errors and not overflows,(outsiders,errors,overflows)
+  print('PASS daily page navigation, layouts, schedule controls, exclusion, preview, ignore/restore and explicit save in test vault')
+  return
+ if os.environ.get('JOBDESK_SEARCH06')=='1':
+  enter_search();search_view('采集库')
+  has('还没有本地岗位记录')
+  search_view('来源包')
+  btn('安装内置包').wait_for()
+  snap('packs')
+  click('安装内置包')
+  page.locator('.sc-page input[type=checkbox]:enabled').first.wait_for()
+  assert len(invoke({'op':'search_status'})['ok']['sources'])==25
+  search_view('浏览器采集')
+  assert btn('生成一次性授权').is_disabled()
+  snap('browser')
+  search_view('公告导入')
+  area=page.locator('.sc-notices')
+  with pymupdf.open() as fixture:
+   fixture.new_page().insert_text((42,60),'NOTICE PDF fixture')
+   area.locator('input[type=file]').set_input_files(dict(name='notice.pdf',mimeType='application/pdf',buffer=fixture.tobytes()))
+   page.wait_for_function("()=>document.querySelector('.sc-notices textarea').value.includes('NOTICE PDF fixture')")
+  click('清空')
+  area.locator('textarea').first.fill('企业名称\t岗位名称\t工作地点\t岗位要求\t截止日期\n合成智造\t机器人产品助理\t深圳\t专业不限，计算机专业优先，底薪9000元\t2099-12-01')
+  click('提取岗位')
+  area.get_by_placeholder('如某高校就业网',exact=False).fill('合成高校就业网')
+  area.get_by_placeholder('https://',exact=False).first.fill('https://univ.example.org/notice/1')
+  snap('notice')
+  area.get_by_label('勾选第 1 行').check()
+  area.locator('input[type=checkbox]').last.check()
+  click('导入所选 (1)')
+  page.get_by_text('已录入搜索库',exact=False).wait_for()
+  search_view('新发现')
+  btn('核对官网').wait_for()
+  snap('leads')
+  search_view('采集库')
+  page.locator('.sc-result .sc-job').first.wait_for()
+  query=page.get_by_role('searchbox')
+  query.fill('产品 运营 +广州')
+  has('未匹配到岗位')
+  query.fill('产品 运营 +深圳')
+  page.locator('.sc-result .sc-job').first.wait_for()
+  query.fill('')
+  page.locator('.sc-result .sc-job').first.click()
+  btn('忽略此岗').wait_for()
+  snap('screen')
+  click('忽略此岗')
+  page.locator('dialog').wait_for(state='hidden')
+  page.get_by_label('按岗位状态筛选').select_option(value='exited')
+  page.locator('.sc-result .sc-job').first.click()
+  click('恢复此岗')
+  page.locator('dialog').wait_for(state='hidden')
+  search_view('企业管理')
+  click('按名称排除')
+  page.get_by_placeholder('填写页面上的企业名称').fill('合成智造')
+  page.locator('dialog select').select_option(value='excluded')
+  click('保存调整')
+  page.locator('dialog').wait_for(state='hidden')
+  assert invoke({'op':'search_results'})['ok']['total']==0
+  snap('companies')
+  for width in (830,1280):
+   page.set_viewport_size(dict(width=width,height=720))
+   for name in ('企业管理','来源包','浏览器采集','公告导入','采集库'):
+    search_view(name)
+    snap('search06-'+str(width)+'-'+name)
+  assert Local.calls==0 and not outsiders and not errors and not overflows,(outsiders,errors,overflows)
+  assert len(state()['jobs'])==8
+  print('PASS search 0.6 UI, pack, notice, company lead, single-job exit and restore, company block, two layouts')
+  return
  if os.environ.get('JOBDESK_WIDE_ONLY')=='1':
-  nav('广撒网搜岗')
+  # Exercise the local catalog without triggering the collector or the old queue.
+  before=state()
+  size=page.viewport_size
+  page.evaluate("""()=>{
+    const host=window.__TAURI_INTERNALS__, send=host.invoke
+    window.searchOps=[]
+    window.endSearchCheck=()=>{host.invoke=send;return window.searchOps.map(x=>x.op)}
+    host.invoke=(cmd,args)=>{
+      window.searchOps.push(args.request)
+      return send(cmd,args)
+    }
+  }""")
+  enter_search();search_view('采集库')
+  has('还没有本地岗位记录')
+  assert btn('送入岗位库复核').is_disabled()
+  search=invoke({'op':'search_status'})['ok']
+  assert not search['running'] and not search['armed'] and search['total']==0
+  assert search['strategies']==[] and btn('保存策略').is_disabled()
+  snap('search-center')
+  page.get_by_label('常用关键词',exact=True).select_option(label='AI 应用落地')
+  assert '智能体' in page.get_by_role('searchbox').input_value()
+  has('未匹配到岗位')
+  click('重置')
+  has('还没有本地岗位记录')
+  search_view('来源管理')
+  assert page.get_by_label('选择来源 BOSS 直聘 人工核查',exact=True).is_disabled()
+  inventory=page.locator('.sc-extensions')
+  inventory.locator('summary').click()
+  driver=next(x for x in search['extensions'] if x['id']=='jobdesk.source.structured')
+  click('停用'+driver['name'])
+  btn('启用'+driver['name']).wait_for()
+  disabled=invoke({'op':'search_status'})['ok']
+  assert [x['id'] for x in disabled['extensions'] if x['mode']=='builtin' and not x['enabled']]==[driver['id']]
+  snap('extension-disabled')
+  click(driver['name']+'恢复上次配置为启用')
+  btn('停用'+driver['name']).wait_for()
+  assert invoke({'op':'search_status'})['ok']['sources']==search['sources']
+  inventory.locator('summary').click()
+  click('登记来源')
+  dialog=page.get_by_role('dialog')
+  dialog.get_by_label('企业或平台名称',exact=True).fill('样例星河工厂')
+  url=dialog.get_by_label('公开招聘页',exact=True)
+  url.fill('http://example.org/jobs')
+  assert btn('保存来源').is_disabled()
+  url.fill('https://example.org/jobs')
+  dialog.get_by_label('标签',exact=True).fill('离线验收')
+  click('保存来源')
+  dialog.wait_for(state='hidden')
+  saved=invoke({'op':'search_status'})['ok']
+  assert len(saved['sources'])==len(search['sources'])+1
+  entry=next(s for s in saved['sources'] if s['name']=='样例星河工厂')
+  assert entry['tags']=='离线验收' and entry['url']=='https://example.org/jobs'
+  assert not entry['enabled'] and not entry['verified']
+  if btn('关闭提示').is_visible(): click('关闭提示')
+  page.get_by_role('searchbox',name='搜索企业、标签或网址').fill('星河 离线验收')
+  assert page.locator('.sc-source').count()==1
+  page.get_by_label('选择来源 样例星河工厂 结构化页面',exact=True).check()
+  snap('search-sources')
+  click('配置定时')
+  assert dialog.get_by_role('button',name='保存配置').is_disabled()
+  dismiss()
+  click('试采首页')
+  assert dialog.get_by_role('button',name='试采首页').get_attribute('aria-pressed')=='true'
+  assert dialog.get_by_role('button',name='确认试采').is_enabled()
+  dialog.get_by_role('button',name='仅看已选').click()
+  assert dialog.locator('.sc-source').count()==1
+  snap('search-probe')
+  page.set_viewport_size(dict(width=830,height=570))
+  snap('search-probe-narrow')
+  dismiss()
+  search_view('定时与故障')
+  assert btn('开启本次定时').is_disabled()
+  snap('search-clock-narrow')
+  search_view('采集库')
+  page.get_by_label('按来源筛选').select_option(value=entry['id'])
+  page.get_by_label('按岗位状态筛选').select_option(value='changed')
+  page.get_by_role('searchbox').fill('交付')
+  page.wait_for_function("id=>window.searchOps.some(x=>x.op==='search_results'&&x.query==='交付'&&x.source===id&&x.filter==='changed')",arg=entry['id'])
+  has('未匹配到岗位')
+  snap('search-filter-narrow')
+  click('保存策略')
+  assert dialog.get_by_role('button',name='确认保存').is_disabled()
+  dialog.get_by_label('策略名称',exact=True).fill('星河交付变化')
+  snap('search-strategy-narrow')
+  click('确认保存')
+  dialog.wait_for(state='hidden')
+  saved_view=invoke({'op':'search_status'})['ok']
+  strategy,=saved_view['strategies']
+  assert strategy['id'] and strategy['name']=='星河交付变化'
+  assert (strategy['query'],strategy['source'],strategy['filter'])==('交付',entry['id'],'changed')
+  assert {**saved_view,'strategies':[]}==saved
+  click('重置')
+  has('还没有本地岗位记录')
+  assert btn('保存策略').is_disabled()
+  # Re-open the page to verify that strategies come from the Rust store.
+  nav('今日安排')
+  enter_search();search_view('采集库')
+  has('还没有本地岗位记录')
+  chooser=page.get_by_label('已保存的策略',exact=True)
+  cursor=page.evaluate('()=>window.searchOps.length')
+  chooser.select_option(label='星河交付变化')
+  has('未匹配到岗位')
+  assert page.get_by_role('searchbox').input_value()=='交付'
+  assert page.get_by_label('按来源筛选').input_value()==entry['id']
+  assert page.get_by_label('按岗位状态筛选').input_value()=='changed'
+  replay=page.evaluate("n=>window.searchOps.slice(n).filter(x=>x.op==='search_results')",cursor)
+  assert replay and replay[-1]==dict(op='search_results',query='交付',source=entry['id'],filter='changed',offset=0),replay
+  click('移除策略')
+  click('确认移除')
+  dialog.wait_for(state='hidden')
+  chooser.wait_for(state='detached')
+  assert page.get_by_role('searchbox').input_value()=='交付'
+  search_view('运行记录')
+  has('暂无运行记录')
+  page.set_viewport_size(size)
+  ops=page.evaluate("()=>window.endSearchCheck()")
+  assert set(ops)<={'daily_view','daily_progress','search_status','search_results','search_add','search_save_strategy','search_remove_strategy','mcp_status','state','search_extension_set','search_extension_restore'},ops
+  assert ops.count('search_extension_set')==ops.count('search_extension_restore')==1
+  assert ops.count('search_save_strategy')==ops.count('search_remove_strategy')==1
+  assert ops.count('search_add')==1 and Local.calls==0
+  assert invoke({'op':'search_status'})['ok']==saved
+  after=state()
+  for key in ('revision','scheduling','jobs','packets','files'):
+   assert after[key]==before[key],key
+  print('PASS search center - isolated registry, local filters, no network or model, legacy queue unchanged',flush=True)
+  search_view('模型辅助')
   btn('预览本轮').wait_for()
   assert btn('预览本轮').is_disabled()
   snap('wide')
@@ -113,8 +424,10 @@ def test(page):
   has('上轮结果')
   bench_raw=dict(schema=1,total=5500,local=5000,model=0,batches=10,done=0,keep=0,review=0,reject=3000,missing=400,intern=1600)
   bench_file.write_text(json.dumps(bench_raw),encoding='utf8')
-  for key in ['模型训练','发现岗位','岗位库','广撒网搜岗']:
-   nav(key)
+  for key in ['模型训练','库内匹配','岗位库','模型辅助']:
+   if key in ('库内匹配','模型辅助'):
+    enter_search();search_view(key)
+   else:nav(key)
    page.wait_for_timeout(180)
    assert not exact('页面加载中断').count(),key
    if key=='模型训练':
@@ -134,7 +447,7 @@ def test(page):
   verify(page,extra.name,state,has,click,btn,nav,exact,snap)
   assert not outsiders and not errors and not overflows,(outsiders,errors,overflows)
   return
- click('运行筛选');click('自动搜岗')
+ click('运行筛选');click('模型检索')
  page.get_by_role('combobox',name='搜岗模型',exact=True).wait_for(timeout=2000)
  click('预览搜岗请求')
  has('发送内容')
@@ -277,7 +590,7 @@ def test(page):
  assert len(d['providers'])==3 and d['provider']['model']=='demo'
  assert 'second-token' not in json.dumps(d) and 'qa-fake-token' not in json.dumps(d)
  key=next(row['id'] for row in d['providers'] if row['model']=='search-fixture')
- nav('今日安排');click('运行筛选');click('自动搜岗')
+ nav('今日安排');click('运行筛选');click('模型检索')
  chooser=page.get_by_role('combobox',name='搜岗模型',exact=True)
  assert chooser.input_value()=='codex'
  assert chooser.locator('option').filter(has_text='样例模型').is_disabled()
@@ -289,7 +602,7 @@ def test(page):
  btn('设为搜岗首选').wait_for(state='hidden')
  assert state()['search_profile']==key and state()['provider']['model']=='demo'
  dismiss();page.reload();has('今天')
- nav('岗位库');click('自动搜岗')
+ nav('岗位库');page.locator('.page-header').get_by_role('button',name='岗位搜索',exact=True).click();search_view('模型辅助');click('单次检索')
  assert chooser.input_value()==key
  before=Local.calls
  click('预览搜岗请求');has('发送内容')
@@ -345,6 +658,14 @@ def test(page):
  assert state()['rules']['floor']==6000
  nav('数据安全');click('校验全部附件')
  page.get_by_text('份附件，内容摘要一致',exact=False).wait_for()
+ activity=page.locator('.module-activity')
+ activity.get_by_role('table',name='本次启动的任务统计').wait_for()
+ assert activity.locator('tbody tr').count()==5
+ activity.locator('.module-change').first.wait_for()
+ click('刷新状态')
+ activity.scroll_into_view_if_needed()
+ snap('module-activity')
+ btn('设置口令').scroll_into_view_if_needed()
  snap('security')
  click('设置口令')
  page.locator('dialog input').nth(0).fill('example-test')

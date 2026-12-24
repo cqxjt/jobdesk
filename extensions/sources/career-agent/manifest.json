@@ -1,0 +1,18 @@
+{
+  "id": "jobdesk.source.career-agent",
+  "name": "Career-Agent",
+  "version": "0.1.0",
+  "apiVersion": 1,
+  "mode": "reserved",
+  "runtime": "none",
+  "capabilities": [],
+  "permissions": {
+    "network": "none",
+    "database": false,
+    "personalProfile": false,
+    "model": false,
+    "application": false
+  },
+  "timeoutSeconds": 0,
+  "summary": "企业入口候选、适配器与变更检测参考。"
+}

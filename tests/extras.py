@@ -44,7 +44,7 @@ def verify(page,env,state,has,click,btn,nav,exact,snap):
     finally:
         proc.stdin.close();proc.wait(10)
     page.set_viewport_size(dict(width=1280,height=795))
-    exact('岗位来源').click()
+    nav('岗位搜索');click('企业与来源');click('订阅来源')
     freq=page.get_by_role('combobox',name='定时搜岗频率')
     assert freq.is_disabled()
     page.get_by_placeholder('企业招聘站名称').fill('测试来源')
@@ -54,7 +54,7 @@ def verify(page,env,state,has,click,btn,nav,exact,snap):
     freq.select_option(value='60')
     has('停止定时搜岗')
     snap('feeds-active')
-    nav('岗位库');nav('托管中心');exact('岗位来源').click();has('停止定时搜岗')
+    nav('岗位库');nav('岗位搜索');click('企业与来源');click('订阅来源');has('停止定时搜岗')
     click('暂停')
     page.wait_for_function("()=>document.querySelector('[aria-label=定时搜岗频率]')?.disabled")
     assert freq.input_value()=='0'

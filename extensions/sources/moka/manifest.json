@@ -1,0 +1,18 @@
+{
+  "id": "jobdesk.source.moka",
+  "name": "Moka 公开招聘页",
+  "version": "0.1.0",
+  "apiVersion": 1,
+  "mode": "builtin",
+  "runtime": "native-page",
+  "capabilities": ["jobs.page.read"],
+  "permissions": {
+    "network": "public-same-origin",
+    "database": false,
+    "personalProfile": false,
+    "model": false,
+    "application": false
+  },
+  "timeoutSeconds": 35,
+  "summary": "仅解析所选 Moka 公开页可读的岗位和入口。动态内容需人工核对，不推断全站覆盖。"
+}

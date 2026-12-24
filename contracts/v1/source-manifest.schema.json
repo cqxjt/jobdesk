@@ -1,0 +1,173 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Jobdesk · 来源扩展声明 v1",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^jobdesk\\.source\\.[a-z][a-z0-9-]*$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "apiVersion": {
+          "const": 1
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 280
+        },
+        "mode": {
+          "const": "builtin"
+        },
+        "runtime": {
+          "const": "native-page"
+        },
+        "capabilities": {
+          "const": [
+            "jobs.page.read"
+          ]
+        },
+        "permissions": {
+          "type": "object",
+          "properties": {
+            "network": {
+              "const": "public-same-origin"
+            },
+            "database": {
+              "const": false
+            },
+            "personalProfile": {
+              "const": false
+            },
+            "model": {
+              "const": false
+            },
+            "application": {
+              "const": false
+            }
+          },
+          "required": [
+            "network",
+            "database",
+            "personalProfile",
+            "model",
+            "application"
+          ],
+          "additionalProperties": false
+        },
+        "timeoutSeconds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 95
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "version",
+        "apiVersion",
+        "summary",
+        "mode",
+        "runtime",
+        "capabilities",
+        "permissions",
+        "timeoutSeconds"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^jobdesk\\.source\\.[a-z][a-z0-9-]*$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "apiVersion": {
+          "const": 1
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 280
+        },
+        "mode": {
+          "enum": [
+            "manual",
+            "reserved"
+          ]
+        },
+        "runtime": {
+          "const": "none"
+        },
+        "capabilities": {
+          "const": []
+        },
+        "permissions": {
+          "type": "object",
+          "properties": {
+            "network": {
+              "const": "none"
+            },
+            "database": {
+              "const": false
+            },
+            "personalProfile": {
+              "const": false
+            },
+            "model": {
+              "const": false
+            },
+            "application": {
+              "const": false
+            }
+          },
+          "required": [
+            "network",
+            "database",
+            "personalProfile",
+            "model",
+            "application"
+          ],
+          "additionalProperties": false
+        },
+        "timeoutSeconds": {
+          "const": 0
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "version",
+        "apiVersion",
+        "summary",
+        "mode",
+        "runtime",
+        "capabilities",
+        "permissions",
+        "timeoutSeconds"
+      ],
+      "additionalProperties": false
+    }
+  ]
+}

@@ -553,45 +553,12 @@ fn submit_turn(mut s: Session<'_>, p: &Provider, prompt: &Prompt) -> Res<String>
     }
 }
 pub fn candidates(answer: &str, provider: &Provider) -> Res<Vec<Job>> {
-    if answer.trim().trim_matches('`').trim() == "NO_WEB_SEARCH" {
-        return Err("所选服务未提供联网检索。请改选模型，或从其他聊天软件粘贴岗位。".into());
+    let mut items = crate::modules::analysis::candidates(answer)?;
+    let origin = format!("{} 搜岗线索 · 官方链接待核实", display_name(provider));
+    for job in &mut items {
+        job.origin.clone_from(&origin);
     }
-    let start = answer.find('[').ok_or("未返回职位列表")?;
-    let end = answer
-        .rfind(']')
-        .filter(|x| *x > start)
-        .ok_or("未返回完整职位列表")?;
-    let values: Vec<Value> =
-        serde_json::from_str(&answer[start..=end]).map_err(|_| "无法解析模型职位列表")?;
-    let mut out = vec![];
-    for v in &values {
-        let f = |key: &str| v[key].as_str().unwrap_or("").trim().to_string();
-        let mut j = Job {
-            company: f("company"),
-            title: f("title"),
-            city: f("city"),
-            source: f("source"),
-            jd: f("jd"),
-            pay: f("pay"),
-            source_date: f("source_date"),
-            batch: f("batch"),
-            origin: format!("{} 搜岗线索 · 官方链接待核实", display_name(provider)),
-            source_kind: "待核实".into(),
-            ..Default::default()
-        };
-        if !j.company.is_empty()
-            && !j.title.is_empty()
-            && !j.jd.is_empty()
-            && feeds::check_web_link(&j.source).is_ok()
-        {
-            j.direction = feeds::assign_direction(&j);
-            out.push(j)
-        }
-    }
-    if !values.is_empty() && out.is_empty() {
-        return Err("结果没有可核实的公开网址，未导入".into());
-    }
-    Ok(out)
+    Ok(items)
 }
 
 #[cfg(test)]

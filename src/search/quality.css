@@ -1,0 +1,126 @@
+.sq-filters,
+.sq-coverage,
+.sq-fields,
+.sq-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px 14px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.sq-filters {
+  gap: 6px;
+  margin: 10px 0;
+}
+.sq-filters > span {
+  margin-right: 4px;
+}
+.sq-filters button,
+.sq-fields span {
+  background: var(--surface2);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  font-size: 12.5px;
+  padding: 4px 8px;
+}
+.sq-filters button[aria-pressed='true'],
+.sq-filters button:hover {
+  color: var(--strong);
+  background: var(--soft);
+  border-color: var(--accent);
+}
+.sq-filters b,
+.sq-coverage b,
+.sq-coverage strong {
+  font-variant-numeric: tabular-nums;
+}
+.sq-coverage {
+  border-top: 1px solid var(--line);
+  padding: 10px 0;
+}
+.day-head .sq-coverage {
+  padding-inline: 18px;
+}
+.sq-coverage b {
+  color: var(--ink);
+}
+.sq-coverage strong,
+.sq-employers summary,
+.sq-proof summary,
+.sq-review > summary {
+  color: var(--strong);
+}
+.sq-detail {
+  display: grid;
+  gap: 7px;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  text-align: left;
+  background: var(--surface2);
+  padding: 12px 14px;
+  border-radius: 9px;
+  margin: 6px 0;
+}
+.sq-detail strong,
+.sq-question,
+.sq-fields span[data-state='conflict'],
+.sq-fields span[data-state='read_failed'] {
+  color: var(--orange);
+}
+.sq-fields {
+  gap: 5px;
+  margin-block: 4px;
+}
+.sq-fields span {
+  font-size: 12px;
+  padding: 2px 6px;
+}
+.sq-employers summary,
+.sq-proof summary,
+.sq-review > summary {
+  cursor: pointer;
+  font-size: 13px;
+  padding-block: 5px;
+}
+.sq-quote {
+  padding-block: 8px;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.sq-quote span {
+  margin-left: 8px;
+  color: var(--muted);
+}
+.sq-quote blockquote {
+  margin: 5px 0;
+  border-left: 3px solid var(--line);
+  padding-left: 10px;
+  white-space: pre-wrap;
+}
+.sq-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+  gap: 10px;
+}
+.sq-grid > .card {
+  padding: 12px 16px;
+  overflow-wrap: anywhere;
+}
+.sq-grid > .card > small,
+.sq-grid .button {
+  display: block;
+}
+.sq-grid .button {
+  height: auto;
+  white-space: normal;
+  text-align: left;
+  padding-inline: 0;
+  max-width: 100%;
+}
+.sq-review {
+  width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

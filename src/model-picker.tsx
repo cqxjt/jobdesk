@@ -12,7 +12,7 @@ export function RunModes({ value }: { value: 'run' | 'search' | 'leads' }) {
       value={value}
       items={[
         ['run', '本机筛选'],
-        ['search', '自动搜岗'],
+        ['search', '模型检索'],
         ['leads', '粘贴岗位'],
       ]}
       change={(next) => {

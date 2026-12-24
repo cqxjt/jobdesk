@@ -1,0 +1,20 @@
+{
+  "id": "jobdesk.source.tencent-social",
+  "name": "腾讯社招",
+  "version": "0.1.0",
+  "apiVersion": 1,
+  "mode": "builtin",
+  "runtime": "native-page",
+  "capabilities": [
+    "jobs.page.read"
+  ],
+  "permissions": {
+    "network": "public-same-origin",
+    "database": false,
+    "personalProfile": false,
+    "model": false,
+    "application": false
+  },
+  "timeoutSeconds": 95,
+  "summary": "原生公开清单，外部职位保留缺项。"
+}

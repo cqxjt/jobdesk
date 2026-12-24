@@ -15,7 +15,7 @@ import {
   RefreshCw,
   Settings2,
   ShieldCheck,
-  Sparkles,
+  Search,
   SquareCheckBig,
   Upload,
 } from 'lucide-react'
@@ -184,6 +184,9 @@ export function Today() {
           </span>
         </div>
         <div className="row">
+          <Button icon={Search} onClick={() => a.go({ tab: 'search' })}>
+            岗位搜索
+          </Button>
           <Button icon={Plus} onClick={() => a.open({ kind: 'edit' })}>
             添加岗位
           </Button>
@@ -405,10 +408,9 @@ export function Jobs() {
           </Button>
         ) : (
           <>
-            <Button icon={Sparkles} onClick={() => a.go({ tab: 'wide' })}>
-              广撒网搜岗
+            <Button icon={Search} onClick={() => a.go({ tab: 'search' })}>
+              岗位搜索
             </Button>
-            <Button onClick={() => a.open({ kind: 'prompt', purpose: 'search' })}>单次检索</Button>
             <Button kind="primary" icon={Plus} onClick={() => a.open({ kind: 'edit' })}>
               添加岗位
             </Button>

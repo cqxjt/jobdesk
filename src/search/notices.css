@@ -1,0 +1,164 @@
+.sc-notices.card {
+  padding: 18px 20px;
+  container-type: inline-size;
+  overflow-wrap: anywhere;
+}
+.sc-notices fieldset {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.sc-notices .section {
+  gap: 8px;
+  margin: 0;
+}
+.sc-notices .nt-actions,
+.sc-notices .nt-bar,
+.sc-notices .nt-pages,
+.sc-notices .nt-confirm {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.sc-notices .nt-bar,
+.sc-notices .nt-confirm {
+  justify-content: space-between;
+}
+.sc-notices .nt-input,
+.sc-notices .nt-columns,
+.sc-notices .nt-fields {
+  display: grid;
+  align-items: start;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 14px;
+}
+.sc-notices .nt-source,
+.sc-notices .nt-review,
+.sc-notices .nt-editor {
+  display: grid;
+  min-width: 0;
+  gap: 11px;
+}
+.sc-notices .nt-review,
+.sc-notices .nt-confirm {
+  border-top: 1px solid var(--line);
+  padding-top: 13px;
+}
+.sc-notices .nt-columns {
+  grid-template-columns: minmax(260px, 0.85fr) minmax(0, 1.15fr);
+}
+.sc-notices .nt-list {
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  overflow: hidden;
+  background: #fff;
+}
+.sc-notices .nt-labels,
+.sc-notices .nt-line {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 36px minmax(0, 1fr);
+  padding-left: 10px;
+}
+.sc-notices .nt-labels {
+  grid-template-columns: 36px 1fr 84px;
+  background: var(--surface2);
+  color: var(--muted);
+  font-size: 12px;
+  padding-block: 7px;
+}
+.sc-notices .nt-line {
+  border-top: 1px solid var(--line);
+}
+.sc-notices .nt-line:hover {
+  background: var(--surface2);
+}
+.sc-notices .nt-line.current {
+  background: #ecf3ff;
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.sc-notices .nt-line button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 76px;
+  text-align: left;
+  padding: 8px 8px 8px 0;
+  font-size: 13px;
+}
+.sc-notices .nt-line button span {
+  min-width: 0;
+}
+.sc-notices .nt-line b,
+.sc-notices .nt-line small {
+  display: block;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.sc-notices .nt-line button:focus-visible {
+  outline-offset: -2px;
+}
+.sc-notices .nt-warn {
+  font-size: 12px;
+  color: var(--orange);
+}
+.sc-notices .nt-good {
+  font-size: 12px;
+  color: var(--cyan);
+}
+.sc-notices .nt-pages {
+  font-size: 12px;
+  justify-content: center;
+  padding: 5px;
+  border-top: 1px solid var(--line);
+}
+.sc-notices .nt-editor {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 12px;
+}
+.sc-notices .nt-fields {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+.sc-notices .nt-confirm {
+  gap: 12px;
+}
+.sc-notices .nt-confirm small {
+  margin-left: 25px;
+}
+.sc-notices .nt-confirm .button {
+  flex-shrink: 0;
+}
+.sc-notices .field {
+  gap: 4px;
+}
+.sc-notices textarea {
+  line-height: 1.6;
+  tab-size: 4;
+}
+.sc-notices .notice {
+  margin: 0;
+}
+.sc-notices [role='status']:empty {
+  display: none;
+}
+@container (max-width: 720px) {
+  .sc-notices .nt-input,
+  .sc-notices .nt-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sc-notices .nt-list {
+    max-height: 292px;
+    overflow-y: auto;
+  }
+}
+@container (max-width: 410px) {
+  .sc-notices .nt-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

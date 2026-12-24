@@ -365,7 +365,7 @@ fn compare(sections: &[Section], j: &Job) -> Vec<Value> {
 }
 pub fn analyze(s: &Workspace, id: &str) -> Res<Value> {
     let j = s.job(id)?;
-    let check = screen(&format!("{} {}", j.company, j.title), &j.jd, &s.rules);
+    let check = crate::modules::jobs::eligibility::evaluate(j, &s.rules).to_screen();
     let parts = sections(&s.owner, j);
     Ok(
         json!({"basis":basis(s,j),"text":plain(&parts),"parts":parts,"styles":Style::presets(),"hard":check.hard,"watch":check.watch,"rows":compare(&parts,j)}),

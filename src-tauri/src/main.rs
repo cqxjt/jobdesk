@@ -75,6 +75,38 @@ fn tray(app: &tauri::App) -> tauri::Result<()> {
     Ok(())
 }
 fn main() {
+    if let Some(result) = jobdesk::run_local_worker() {
+        if result.is_err() {
+            std::process::exit(2);
+        }
+        return;
+    }
+    if std::env::args_os()
+        .nth(1)
+        .is_some_and(|a| a == jobdesk::public_search::WORKER_FLAG)
+    {
+        jobdesk::public_search::stdio();
+        return;
+    }
+    // Desktop and command-line modes must share this build's identifier.
+    // A separate QA build must never fall back to the installed app's data.
+    let context = tauri::generate_context!();
+    if std::env::args_os()
+        .nth(1)
+        .is_some_and(|a| a == "--daily-search")
+    {
+        let Some(root) = std::env::var_os("LOCALAPPDATA") else {
+            std::process::exit(2)
+        };
+        let mut path = std::path::PathBuf::from(root).join(&context.config().identifier);
+        if cfg!(debug_assertions) {
+            path = path.join("development");
+        }
+        if jobdesk::service::run_daily(&path, true).is_err() {
+            std::process::exit(3)
+        }
+        return;
+    }
     if std::env::args_os().nth(1).is_some_and(|a| a == "--mcp") {
         let root = std::env::var_os("LOCALAPPDATA")
             .map(std::path::PathBuf::from)
@@ -83,7 +115,7 @@ fn main() {
                     .map(|p| std::path::PathBuf::from(p).join("AppData").join("Local"))
             });
         if let Some(root) = root {
-            let mut path = root.join("local.jobdesk.workbench");
+            let mut path = root.join(&context.config().identifier);
             if cfg!(debug_assertions) {
                 path = path.join("development");
             }
@@ -129,7 +161,7 @@ fn main() {
             show(app.handle());
             Ok(())
         })
-        .run(tauri::generate_context!());
+        .run(context);
     if let Err(e) = result {
         rfd::MessageDialog::new()
             .set_title("求职工作台未启动")

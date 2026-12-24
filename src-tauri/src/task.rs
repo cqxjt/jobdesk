@@ -11,6 +11,20 @@ use std::{
 const STOP: &str = "任务已停止，未采用本次结果";
 const TIMEOUT: &str = "等待超时，未采用本次结果。请检查网络或模型服务后重试。";
 pub const SLICE: Duration = Duration::from_millis(100);
+
+// Each request has a dedicated short-lived OS thread. Nested codecs invoked
+// on that thread inherit cancellation without putting the signal on the wire.
+thread_local! {
+    static REQUEST: std::cell::OnceCell<Arc<Signal>> = const {std::cell::OnceCell::new()};
+}
+pub(crate) fn bind_request(signal: Arc<Signal>) {
+    REQUEST.with(|slot| {
+        slot.get_or_init(|| signal);
+    });
+}
+pub(crate) fn check_request() -> Res<()> {
+    REQUEST.with(|slot| slot.get().map_or(Ok(()), |signal| signal.check()))
+}
 struct Progress {
     at: Instant,
     stage: &'static str,

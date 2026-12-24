@@ -1,6 +1,6 @@
-use crate::{domain::*, feeds::check_web_link};
+use crate::{domain::*, feeds::check_web_link, modules::applications};
 use chrono::NaiveDateTime;
-use serde_json::{json, Value};
+use serde_json::Value;
 
 pub(crate) fn canonical_date(raw: &str) -> Res<String> {
     let input = raw.replace('T', " ");
@@ -87,9 +87,6 @@ impl Workspace {
             .find(|j| j.id == id)
             .ok_or("请先绑定投递材料".into())
     }
-    pub fn confirmed(&self) -> usize {
-        self.jobs.iter().filter(|j| !j.confirmed.is_empty()).count()
-    }
     pub fn event(&mut self, job: &str, what: &str, detail: &str, sig: &str) {
         self.audit.push(Event {
             at: now(),
@@ -98,6 +95,12 @@ impl Workspace {
             detail: detail.into(),
             hash: sig.into(),
         });
+    }
+    pub(crate) fn add_manual_job(&mut self, j: Job) -> Res<String> {
+        if !crate::catalog::evidence::formal_code(&j).is_empty() {
+            return Err("手工登记不能指定公告原文编号，请从已核对的公告导入".into());
+        }
+        self.add_job(j)
     }
     pub fn add_job(&mut self, mut j: Job) -> Res<String> {
         checked_job(&mut j)?;
@@ -140,6 +143,9 @@ impl Workspace {
         if incoming.version != old.version {
             return Err("记录已更新，请返回重开".into());
         }
+        // The editor may omit the origin. Only the stored, matched row can
+        // distinguish two otherwise identical openings on the same notice.
+        incoming.origin.clone_from(&old.origin);
         if self
             .jobs
             .iter()
@@ -193,277 +199,30 @@ impl Workspace {
         self.event(id, "选择材料", "旧版本保留，原审核失效", "");
         Ok(())
     }
-    pub fn signature(&self, id: &str) -> Res<String> {
-        let j = self.job(id)?;
-        let d = self.doc(&j.doc)?;
-        let input = json!([
-            j.id,
-            j.version,
-            j.company,
-            j.title,
-            j.city,
-            j.source,
-            j.source_kind,
-            j.progress_url,
-            j.channel,
-            j.recipient,
-            j.subject,
-            j.body,
-            j.salary,
-            j.pay,
-            j.jd,
-            j.batch,
-            j.notes,
-            j.direction,
-            j.source_ok,
-            j.qualification_ok,
-            j.deadline,
-            d.id,
-            d.digest,
-            d.name,
-            d.size,
-            self.mailbox,
-            self.rules
-        ]);
-        Ok(hash(
-            &serde_json::to_vec(&input).map_err(|_| "材料摘要生成失败")?,
-        ))
-    }
-    pub fn blockers(&self, j: &Job) -> Vec<String> {
-        let mut a = vec![];
-        if !j.confirmed.is_empty() {
-            a.push("已投过，禁止重复发送".into())
-        }
-        if !j.pending.is_empty() {
-            a.push("结果待核实，禁止重复发起".into())
-        }
-        if j.archived {
-            a.push("已归档".into())
-        }
-        if !j.check.hard.is_empty() {
-            a.extend(j.check.hard.clone())
-        }
-        if crate::risk::suspended(self, j) {
-            a.push("此岗位因招聘风险暂停，请先核对风险来源并复核".into())
-        }
-        if j.jd.trim().is_empty() {
-            a.push("缺少岗位要求".into())
-        }
-        if j.source.is_empty() || !j.source_ok {
-            a.push("未确认最新官方来源".into())
-        }
-        if !j.qualification_ok {
-            a.push("学历、专业、届别和个人情况尚未核实".into())
-        }
-        if !j.deadline.is_empty() && j.deadline < now() {
-            a.push("报名时间已过".into())
-        }
-        if self.doc(&j.doc).is_err() {
-            a.push("尚未绑定简历".into())
-        }
-        if j.channel == "mail" {
-            if !valid_email(&j.recipient) || j.subject.trim().is_empty() || j.body.trim().is_empty()
-            {
-                a.push("邮件收件人、主题或正文不完整".into())
-            }
-            if !valid_email(&self.mailbox) {
-                a.push("未配置本人发件邮箱".into())
-            }
-        }
-        if self.mode != "review" && self.mode != "manual" {
-            a.push("全托管尚未授权".into())
-        }
-        a
-    }
-    pub fn approve(&mut self, id: &str, sig: &str) -> Res<()> {
-        let issues = self.blockers(self.job(id)?);
-        if !issues.is_empty() {
-            return Err(issues.join(" · "));
-        }
-        if self.signature(id)? != sig {
-            return Err("材料发生变化，须重新审核".into());
-        }
-        let j = self.job_mut(id)?;
-        j.approval = sig.into();
-        j.approved_at = now();
-        self.event(id, "审核通过", "只批准当前版本，尚未提交", sig);
-        Ok(())
-    }
-    pub fn can_dispatch(&self, id: &str) -> bool {
-        self.job(id).is_ok_and(|j| {
-            !j.approval.is_empty()
-                && self.blockers(j).is_empty()
-                && self.signature(id).is_ok_and(|s| s == j.approval)
-        })
-    }
-    fn packet(&self, id: &str, sig: &str) -> Res<Packet> {
-        let j = self.job(id)?;
-        Ok(Packet {
-            id: uid(),
-            job: id.into(),
-            company: j.company.clone(),
-            city: j.city.clone(),
-            title: j.title.clone(),
-            when: now(),
-            hash: sig.into(),
-            doc: j.doc.clone(),
-            channel: j.channel.clone(),
-            target: if j.channel == "mail" {
-                j.recipient.clone()
-            } else {
-                j.source.clone()
-            },
-            subject: j.subject.clone(),
-            body: j.body.clone(),
-            jd: j.jd.clone(),
-        })
-    }
-    pub fn begin_dispatch(&mut self, id: &str, channel: &str, sig: &str) -> Res<Packet> {
-        if !self.can_dispatch(id) || self.job(id)?.channel != channel || self.signature(id)? != sig
-        {
-            return Err("未通过本次材料审核，或已发起过该操作".into());
-        }
-        let packet = self.packet(id, sig)?;
-        self.packets.push(packet.clone());
-        let j = self.job_mut(id)?;
-        j.pending = packet.id.clone();
-        j.pending_doc = j.doc.clone();
-        j.unapprove();
-        j.stage = "结果待核实".into();
-        j.check.level = "pending".into();
-        self.event(id, "发起提交", "等待渠道凭证，禁止自动重试", sig);
-        Ok(packet)
-    }
-    pub fn confirm(&mut self, id: &str, via: &str, proof: &str, at: &str) -> Res<()> {
-        limit(proof, 4, 2500, "回执文字或编号")?;
-        limit(via, 1, 80, "证据来源")?;
-        let at = canonical_date(at)?;
-        if at > now() {
-            return Err("投递时间不能晚于现在".into());
-        }
-        let key = hash(format!("{id}:{via}:{}", proof.trim()).as_bytes());
-        if self.messages.iter().any(|m| m.key == key) {
-            return Ok(());
-        }
-        let j = self.job(id)?.clone();
-        if j.confirmed.is_empty() {
-            let packet = if j.pending.is_empty() {
-                let p = self.packet(id, &self.signature(id).unwrap_or_default())?;
-                self.packets.push(p.clone());
-                p.id
-            } else {
-                j.pending.clone()
-            };
-            let x = self.job_mut(id)?;
-            x.sent_doc = if x.pending_doc.is_empty() {
-                x.doc.clone()
-            } else {
-                x.pending_doc.clone()
-            };
-            x.confirmed = at.clone();
-            x.sent_packet = packet;
-            x.pending.clear();
-            x.pending_doc.clear();
-            x.unapprove();
-            x.check.level = "submitted".into();
-            if x.stage.is_empty() || x.stage == "结果待核实" {
-                x.stage = "已投递".into();
-            }
-        }
-        self.messages.push(Entry {
-            id: uid(),
-            job: id.into(),
-            at,
-            via: via.into(),
-            title: "已核实投递回执".into(),
-            body: proof.trim().into(),
-            kind: "receipt".into(),
-            key,
-            read: true,
-            ..Default::default()
-        });
-        self.event(id, "核实回执", via, "");
-        Ok(())
-    }
-    pub fn add_message(&mut self, mut m: Entry) -> Res<bool> {
-        if !m.key.is_empty() {
-            if let Some(existing) = self.messages.iter_mut().find(|x| x.key == m.key) {
-                crate::mailbox::supplement_header(existing, m)?;
-                return Ok(false);
-            }
-        }
-        if !m.job.is_empty() {
-            self.job(&m.job)?;
-        }
-        limit(&m.title, 1, 300, "消息标题")?;
-        limit(&m.body, 0, 12000, "正文")?;
-        if m.at.is_empty() {
-            m.at = now()
-        } else {
-            m.at = canonical_date(&m.at)?
-        }
-        if !m.due.is_empty() {
-            m.due = canonical_date(&m.due)?;
-        }
-        m.id = uid();
-        if m.key.is_empty() {
-            m.key = m.id.clone()
-        }
-        self.messages.push(m);
-        Ok(true)
-    }
-    pub fn clear_approvals(&mut self) {
-        for j in &mut self.jobs {
-            if !j.approval.is_empty() {
-                j.unapprove()
-            }
-            j.refresh(&self.rules)
-        }
-    }
     pub fn apply(&mut self, v: Value) -> Res<()> {
         let op = get(&v, "op")?;
         let id = v["id"].as_str().unwrap_or("");
         match op {
             "create" => {
-                self.add_job(load(&v, "job")?)?;
+                self.add_manual_job(load(&v, "job")?)?;
             }
             "edit" => self.update_job(load(&v, "job")?)?,
             "bind" => self.bind(id, get(&v, "doc")?)?,
-            "check" => {
-                let j = self.job_mut(id)?;
-                if !j.pending.is_empty() || !j.confirmed.is_empty() {
-                    return Err("该岗位已发起过提交".into());
-                }
-                if check_web_link(&j.source).is_err() {
-                    return Err("需先补全官网 HTTPS 网址".into());
-                }
-                j.source_ok = load(&v, "source_ok")?;
-                j.qualification_ok = load(&v, "qualification_ok")?;
-                j.unapprove();
-                self.job_mut(id)?.filed_at = now();
-                self.event(id, "更新核实情况", "来源与资格由本人核对", "");
-            }
+            "check" => applications::check(
+                self,
+                id,
+                load(&v, "source_ok")?,
+                load(&v, "qualification_ok")?,
+            )?,
             "approve" => self.approve(id, get(&v, "sig")?)?,
-            "unapprove" => {
-                self.job_mut(id)?.unapprove();
-                self.event(id, "撤回审核", "不影响已经发出的申请", "");
-            }
+            "unapprove" => applications::unapprove(self, id)?,
             "confirm" => self.confirm(id, get(&v, "via")?, get(&v, "proof")?, get(&v, "at")?)?,
-            "unsent" => {
-                let note = get(&v, "note")?;
-                limit(note, 4, 1000, "确认未投递的依据")?;
-                let j = self.job_mut(id)?;
-                if j.pending.is_empty() || !j.confirmed.is_empty() {
-                    return Err("该申请不在待核实状态".into());
-                }
-                j.pending.clear();
-                j.pending_doc.clear();
-                j.stage.clear();
-                j.source_ok = false;
-                j.unapprove();
-                crate::tracking::close_follow(self, id);
-                self.event(id, "确认未投出", note, "");
-            }
+            "unsent" => applications::unsent(
+                self,
+                id,
+                v["packet"].as_str().unwrap_or_default(),
+                get(&v, "note")?,
+            )?,
             "stage" => crate::tracking::stage(self, id, &v, None)?,
             "track_mail" => crate::tracking::review_mail(self, id, &v)?,
             "track_follow" => crate::tracking::follow(self, id, &v)?,
@@ -533,27 +292,8 @@ impl Workspace {
                 self.owner = p;
                 self.event("", "个人资料已更新", "已生成的版本保持不变", "");
             }
-            "managed_preview" => {
-                let p: Managed = load(&v, "settings")?;
-                if !(1..=50).contains(&p.limit)
-                    || !(1..=30).contains(&p.days)
-                    || p.minimum > 1_000_000
-                {
-                    return Err("每轮 1 到 50 份，核实有效期 1 到 30 天，请检查薪资".into());
-                }
-                text_check(&p.companies, 5000)?;
-                self.managed = p;
-                self.event("", "调整全托管演练条件", "不授予发送权限或改变模式", "");
-            }
-            "mode" => {
-                let mode = get(&v, "mode")?;
-                if !["review", "manual"].contains(&mode) {
-                    return Err("全托管须另行核准，当前版本只支持演练".into());
-                }
-                self.mode = mode.into();
-                self.clear_approvals();
-                self.event("", "运行模式变更", mode, "");
-            }
+            "managed_preview" => applications::managed_preview(self, load(&v, "settings")?)?,
+            "mode" => applications::mode(self, get(&v, "mode")?)?,
             "dismiss" => {
                 let a = self
                     .proposals
@@ -604,87 +344,12 @@ impl Workspace {
                     self.doc(d)?;
                 }
             }
-            if !j.sent_packet.is_empty()
-                && !self
-                    .packets
-                    .iter()
-                    .any(|p| p.id == j.sent_packet && p.job == j.id)
-            {
-                return Err("历史投递材料关联无效".into());
-            }
         }
         for m in &self.messages {
             if !m.job.is_empty() {
                 self.job(&m.job)?;
             }
         }
-        for p in &self.packets {
-            self.job(&p.job)?;
-            if !p.doc.is_empty() {
-                self.doc(&p.doc)?;
-            }
-        }
-        Ok(())
-    }
-}
-impl Workspace {
-    pub fn simulate(&self, mail_ready: bool) -> Vec<Projection> {
-        let spec = &self.managed;
-        let since = (chrono::Local::now() - chrono::Duration::days(spec.days.clamp(1, 30) as i64))
-            .format("%Y-%m-%d %H:%M:%S")
-            .to_string();
-        let mut used = 0;
-        let allowed: std::collections::HashSet<_> = spec
-            .companies
-            .split(['，', '、', ',', ';', '；', '\n'])
-            .map(normalize)
-            .filter(|s| !s.is_empty())
-            .collect();
-        self.jobs
-            .iter()
-            .map(|j| {
-                let mut reasons = self.blockers(j);
-                let mut route = if !j.pending.is_empty() {
-                    "核实回执"
-                } else if !j.confirmed.is_empty() {
-                    "只跟进"
-                } else if j.archived || !j.check.hard.is_empty() {
-                    "排除"
-                } else {
-                    ""
-                };
-                if route.is_empty() {
-                    if !allowed.contains(&normalize(&j.company)) {
-                        reasons.push("不在指定公司名单中".into())
-                    }
-                    if j.salary == 0 || j.salary < spec.minimum.max(self.rules.floor) {
-                        reasons.push("固定月薪未知或低于下限".into())
-                    }
-                    if j.source_ok && (j.filed_at < since || j.filed_at > now()) {
-                        reasons.push("官网核实已过期".into())
-                    }
-                    if j.channel == "web" {
-                        reasons.push("官网需本人完成网申".into())
-                    } else if !mail_ready {
-                        reasons.push("发件邮箱未连接".into())
-                    }
-                    if reasons.is_empty() {
-                        if used >= spec.limit {
-                            route = "超出上限";
-                            reasons.push("本轮名额已用完".into())
-                        } else {
-                            route = "模拟通过";
-                            used += 1;
-                        }
-                    } else {
-                        route = "转为人工"
-                    }
-                }
-                Projection {
-                    route: route.into(),
-                    reasons,
-                }
-            })
-            .collect()
+        applications::validate(self)
     }
 }

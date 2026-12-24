@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "求职工作台 · 当前页岗位",
+  "version": "0.6.0",
+  "minimum_chrome_version": "106",
+  "description": "本人粘贴一次性授权后，读取当前可见的公开岗位卡片，生成本地回执。",
+  "permissions": ["activeTab", "scripting", "storage"],
+  "action": {
+    "default_title": "读取已授权的岗位页面",
+    "default_popup": "popup.html"
+  },
+  "content_security_policy": {
+    "extension_pages": "default-src 'self'; object-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'"
+  }
+}

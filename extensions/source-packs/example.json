@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "id": "my.public-employers",
+  "name": "自建来源示例（请替换占位网址）",
+  "version": "1.0.0",
+  "sources": [
+    {
+      "name": "示例企业",
+      "category": "企业",
+      "tags": ["机器人", "校园招聘"],
+      "url": "https://example.org/careers"
+    },
+    {
+      "name": "示例国资委公告栏",
+      "category": "国资委",
+      "tags": ["公开招聘", "公告"],
+      "url": "https://example.org/announcements"
+    },
+    {
+      "name": "示例国企招聘中心",
+      "category": "央国企",
+      "tags": ["智能制造", "社会招聘"],
+      "url": "https://example.org/recruitment"
+    },
+    {
+      "name": "示例科技公司",
+      "category": "科技中小企业",
+      "tags": ["人工智能", "实习"],
+      "url": "https://example.org/internships"
+    }
+  ]
+}

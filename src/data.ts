@@ -269,7 +269,13 @@ export type Call = (op: string, fields?: Payload, success?: string) => Promise<R
 export const rpc = async <T>(op: string, fields: Payload = {}) => {
   const request = invoke<T>('desk', { request: { ...fields, op } })
   // Bound only short local IPC. Never time out or replay a dispatch here.
-  const polling = ['cancel_task', 'task_status', 'mcp_status', 'bench_status'].includes(op)
+  const polling = [
+    'cancel_task',
+    'task_status',
+    'mcp_status',
+    'bench_status',
+    'module_status',
+  ].includes(op)
   const starting = op === 'ask' || op === 'test_model' || (op === 'run' && fields.online === true)
   if (
     !polling &&
@@ -299,8 +305,7 @@ export const rpc = async <T>(op: string, fields: Payload = {}) => {
 }
 
 export const tabs = {
-  wide: '广撒网搜岗',
-  discover: '发现岗位',
+  search: '岗位搜索',
   lab: '模型训练',
   today: '今日安排',
   inbox: '消息中心',
@@ -315,8 +320,28 @@ export const tabs = {
 } as const
 export type Tab = keyof typeof tabs
 export type Pane = 'summary' | 'progress' | 'resume' | 'review'
+export type SearchList = 'daily' | 'results' | 'saved'
+export type SearchView =
+  | SearchList
+  | 'plan'
+  | 'sources'
+  | 'companies'
+  | 'packs'
+  | 'discover'
+  | 'feeds'
+  | 'notices'
+  | 'browser'
+  | 'queue'
+  | 'clock'
+  | 'logs'
 export type Page = {
   tab: Tab
+  searchView?: SearchView
+  returnList?: SearchList
+  dailyFilters?: { group?: string; pay?: boolean; fresh?: boolean; limit?: number; quality?: string; history?: boolean }
+  catalogFilters?: { source?: string; filter?: string; offset?: number; quality?: string; history?: boolean }
+  savedQuality?: string
+  companyQuery?: string
   job?: string
   pane?: Pane
   section?: string

@@ -1,0 +1,18 @@
+{
+  "id": "jobdesk.source.job-hunter",
+  "name": "JobHunter",
+  "version": "0.1.0",
+  "apiVersion": 1,
+  "mode": "reserved",
+  "runtime": "none",
+  "capabilities": [],
+  "permissions": {
+    "network": "none",
+    "database": false,
+    "personalProfile": false,
+    "model": false,
+    "application": false
+  },
+  "timeoutSeconds": 0,
+  "summary": "企业公开列表与分页规则参考。"
+}

@@ -1,18 +1,9 @@
 import { useState } from 'react'
 import { Plus, Pause, Play, RotateCcw, Search } from 'lucide-react'
-import {
-  Badge,
-  Button,
-  Heading,
-  CheckBox,
-  Modal,
-  Notice,
-  SearchBox,
-  Section,
-  useDesk,
-} from './shared'
+import { Badge, Button, CheckBox, Modal, Notice, SearchBox, Section, useDesk } from './shared'
 import { goJob, webHost } from './data'
 import { AutoWorkers } from './workers'
+import { SearchBar } from './workbench/SearchNav'
 import './queue.css'
 
 type Source = {
@@ -170,7 +161,11 @@ function Progress({ r }: { r: Round }) {
             </Button>
           </>
         )}
-        <Button small kind="soft" onClick={() => a.go({ tab: 'discover' })}>
+        <Button
+          small
+          kind="soft"
+          onClick={() => a.go({ tab: 'search', searchView: 'saved', scope: 'open' })}
+        >
           查看岗位
         </Button>
       </Section>
@@ -441,10 +436,10 @@ export function QueuePage() {
   )
   return (
     <div className="stack queue-page">
-      <Heading
-        title="广撒网搜岗"
-        sub="先看企业和平台，再查公开职位。保留跨行业线索，遇到登录或翻页问题可续查。"
-      >
+      <SearchBar>
+        <Button small onClick={() => a.open({ kind: 'prompt', purpose: 'search' })}>
+          单次检索
+        </Button>
         <Button small onClick={() => a.go({ tab: 'manager', section: 'mcp' })}>
           模型连接 · {clients.length}
         </Button>
@@ -455,7 +450,7 @@ export function QueuePage() {
         ) : (
           actions
         )}
-      </Heading>
+      </SearchBar>
       {round && <Progress key={round.id} r={round} />}
       {!!q.discoveries.length && (
         <div className="card queue-active">

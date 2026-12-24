@@ -723,6 +723,7 @@ fn finish(
         .collect::<Vec<_>>();
     if make_materials && s.mode == "review" && !s.owner.header.trim().is_empty() {
         for id in list {
+            crate::task::check_request()?;
             let text = crate::documents::draft_text(&s.owner, s.job(&id)?);
             crate::documents::save_draft(s, b, &id, &text, "按偏好整理 · 待核对")?;
             run.drafts += 1;

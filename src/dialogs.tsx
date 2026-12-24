@@ -290,11 +290,14 @@ function Stage({ j, kind }: { j: Job; kind: 'stage' | 'confirm' | 'unsent' }) {
   const [checked, agree] = useState(false)
   const confirm = kind === 'confirm',
     unsent = kind === 'unsent'
+  // Keep the attempt the user opened, even if the desk refreshes underneath the form.
+  const [packet] = useState(j.pending)
+  const staleAttempt = unsent && (!packet || packet !== j.pending)
   const f = findDoc(a.desk, j.sent_doc || j.pending_doc || j.doc)
   async function submit() {
     const r = await a.call(
       kind,
-      { id: j.id, stage, via, note, due, proof: note, at },
+      unsent ? { id: j.id, packet, note } : { id: j.id, stage, via, note, due, proof: note, at },
       confirm
         ? '已登记凭据，同一岗位只计一次'
         : unsent
@@ -315,6 +318,7 @@ function Stage({ j, kind }: { j: Job; kind: 'stage' | 'confirm' | 'unsent' }) {
             icon={Check}
             disabled={
               !!a.busy ||
+              staleAttempt ||
               note.trim().length < (kind === 'stage' ? 2 : 4) ||
               (kind !== 'stage' && !checked) ||
               (confirm && !at)
@@ -351,7 +355,9 @@ function Stage({ j, kind }: { j: Job; kind: 'stage' | 'confirm' | 'unsent' }) {
           </>
         ) : unsent ? (
           <Notice variant="warn">
-            仅在确认企业没有收到申请后解除。若结果仍不明，请先查官网记录或发件箱，防止重复发送。
+            {staleAttempt
+              ? '待核实的提交已变更，请刷新后重新打开本次投递。'
+              : '仅在确认企业没有收到申请后解除。若结果仍不明，请先查官网记录或发件箱，防止重复发送。'}
           </Notice>
         ) : (
           <>
@@ -499,10 +505,10 @@ function RunNow() {
           ) : (
             <div>
               <small>当前没有启用的公开职位源，本轮不访问招聘网站。</small>
-              <More page={{ tab: 'manager', section: 'feeds' }}>设置岗位来源</More>
+              <More page={{ tab: 'search', searchView: 'feeds' }}>设置订阅来源</More>
             </div>
           )}
-          <Notice>本机筛选不调用模型。想让模型查找新岗位，请选上方的“自动搜岗”。</Notice>
+          <Notice>本机筛选不调用模型。想让模型查找新岗位，请选上方的“模型检索”。</Notice>
         </div>
       )}
     </Modal>
@@ -929,7 +935,7 @@ function AskModel({ id = '', purpose, text }: { id?: string; purpose: Purpose; t
   const heading = research
     ? '补查企业和招聘条件'
     : search
-      ? '自动搜岗'
+      ? '模型检索'
       : rewrite
         ? '按岗位改写项目'
         : '评估岗位条件'

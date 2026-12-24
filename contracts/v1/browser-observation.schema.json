@@ -1,0 +1,354 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Jobdesk · 只读岗位观察 v1 离线预览与 v2 单页授权",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "v": {
+          "const": 1
+        },
+        "requestId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "extensionId": {
+          "enum": [
+            "jobdesk.source.boss",
+            "jobdesk.source.zhaopin"
+          ]
+        },
+        "page": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000
+        },
+        "op": {
+          "const": "jobs.search.visible"
+        },
+        "query": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "city": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 60
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50
+        }
+      },
+      "required": [
+        "v",
+        "requestId",
+        "extensionId",
+        "page",
+        "op",
+        "query",
+        "city",
+        "limit"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "v": {
+          "const": 1
+        },
+        "requestId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "extensionId": {
+          "enum": [
+            "jobdesk.source.boss",
+            "jobdesk.source.zhaopin"
+          ]
+        },
+        "page": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000
+        },
+        "op": {
+          "const": "jobs.observed"
+        },
+        "authoritative": {
+          "const": false
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "source-page.schema.json#/$defs/job"
+          },
+          "maxItems": 50
+        },
+        "more": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "v",
+        "requestId",
+        "extensionId",
+        "page",
+        "op",
+        "authoritative",
+        "items",
+        "more"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "v": {
+          "const": 1
+        },
+        "requestId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "extensionId": {
+          "enum": [
+            "jobdesk.source.boss",
+            "jobdesk.source.zhaopin"
+          ]
+        },
+        "page": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000
+        },
+        "op": {
+          "const": "jobs.stopped"
+        },
+        "reason": {
+          "enum": [
+            "user-stop",
+            "login-required",
+            "verification-required",
+            "blocked",
+            "layout-changed",
+            "timeout",
+            "unsupported"
+          ]
+        }
+      },
+      "required": [
+        "v",
+        "requestId",
+        "extensionId",
+        "page",
+        "op",
+        "reason"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "v": {
+          "const": 2
+        },
+        "requestId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "extensionId": {
+          "enum": [
+            "jobdesk.source.boss",
+            "jobdesk.source.zhaopin",
+            "jobdesk.source.51job",
+            "jobdesk.source.liepin",
+            "jobdesk.source.lagou",
+            "jobdesk.source.nowcoder",
+            "jobdesk.source.shixiseng",
+            "jobdesk.source.enterprise"
+          ]
+        },
+        "page": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000
+        },
+        "op": {
+          "const": "jobs.search.visible"
+        },
+        "query": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "city": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 60
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "url": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https://",
+          "maxLength": 2500
+        },
+        "expiresAt": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "UTC 毫秒时间戳，签发后 120 秒失效"
+        }
+      },
+      "required": [
+        "v",
+        "requestId",
+        "extensionId",
+        "page",
+        "op",
+        "query",
+        "city",
+        "limit",
+        "url",
+        "expiresAt"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "v": {
+          "const": 2
+        },
+        "requestId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "extensionId": {
+          "enum": [
+            "jobdesk.source.boss",
+            "jobdesk.source.zhaopin",
+            "jobdesk.source.51job",
+            "jobdesk.source.liepin",
+            "jobdesk.source.lagou",
+            "jobdesk.source.nowcoder",
+            "jobdesk.source.shixiseng",
+            "jobdesk.source.enterprise"
+          ]
+        },
+        "page": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000
+        },
+        "op": {
+          "const": "jobs.observed"
+        },
+        "authoritative": {
+          "const": false
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "source-page.schema.json#/$defs/job"
+          },
+          "maxItems": 100
+        },
+        "more": {
+          "type": "boolean"
+        },
+        "url": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https://",
+          "maxLength": 2500
+        }
+      },
+      "required": [
+        "v",
+        "requestId",
+        "extensionId",
+        "page",
+        "op",
+        "authoritative",
+        "items",
+        "more",
+        "url"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "v": {
+          "const": 2
+        },
+        "requestId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "extensionId": {
+          "enum": [
+            "jobdesk.source.boss",
+            "jobdesk.source.zhaopin",
+            "jobdesk.source.51job",
+            "jobdesk.source.liepin",
+            "jobdesk.source.lagou",
+            "jobdesk.source.nowcoder",
+            "jobdesk.source.shixiseng",
+            "jobdesk.source.enterprise"
+          ]
+        },
+        "page": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000
+        },
+        "op": {
+          "const": "jobs.stopped"
+        },
+        "reason": {
+          "enum": [
+            "user-stop",
+            "login-required",
+            "verification-required",
+            "blocked",
+            "layout-changed",
+            "timeout",
+            "unsupported"
+          ]
+        },
+        "url": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https://",
+          "maxLength": 2500
+        }
+      },
+      "required": [
+        "v",
+        "requestId",
+        "extensionId",
+        "page",
+        "op",
+        "reason",
+        "url"
+      ],
+      "additionalProperties": false
+    }
+  ],
+  "description": "仅 v2 允许本人核对后选入搜索库。回执应匹配请求的版本、来源、编号、页码和公开页面 URL，岗位数不超过授权上限。"
+}

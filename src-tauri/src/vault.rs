@@ -1,4 +1,7 @@
-use crate::domain::*;
+use crate::{
+    core::{events, storage},
+    domain::*,
+};
 use aes_gcm::{
     aead::{rand_core::RngCore, Aead, OsRng, Payload},
     Aes256Gcm, KeyInit, Nonce,
@@ -12,6 +15,9 @@ pub type Blobs = Vec<(String, Vec<u8>)>;
 pub const FILE_LIMIT: usize = 24 * 1024 * 1024;
 pub const BACKUP_LIMIT: usize = 300 * 1024 * 1024;
 type Key = Zeroizing<[u8; 32]>;
+#[cfg(test)]
+#[path = "core/storage_tests.rs"]
+mod storage_tests;
 fn sql(_: rusqlite::Error) -> String {
     "本地数据库读写失败。请检查磁盘空间和写入权限，未覆盖原记录".into()
 }
@@ -139,13 +145,24 @@ fn put(c: &Connection, k: &Key, id: &str, data: &[u8]) -> Res<()> {
     .map_err(sql)?;
     Ok(())
 }
-fn state_bytes(s: &Workspace) -> Res<Zeroizing<Vec<u8>>> {
+fn check_size(s: &Workspace) -> Res<()> {
     s.validate()?;
-    let data = serde_json::to_vec(s).map_err(|_| "资料格式错误")?;
-    if data.len() > 48 * 1024 * 1024 {
-        return Err("主库索引已达上限，请先备份并整理记录".into());
+    // Keep the original backup limit without building a second plaintext copy.
+    struct Budget(usize);
+    impl std::io::Write for Budget {
+        fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+            self.0 = self
+                .0
+                .checked_sub(buf.len())
+                .ok_or_else(|| std::io::Error::other("limit"))?;
+            Ok(buf.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
     }
-    Ok(Zeroizing::new(data))
+    serde_json::to_writer(Budget(48 * 1024 * 1024), s)
+        .map_err(|_| "主库索引已达上限，请先备份并整理记录".into())
 }
 fn check_state(c: &Connection) -> Res<()> {
     let result: String = c
@@ -167,7 +184,45 @@ pub struct Vault {
     key: Key,
     pub state: Workspace,
 }
+// Module records share the protected database without rewriting Workspace.
+pub(crate) struct Records<'a> {
+    pub db: &'a Connection,
+    key: &'a Key,
+}
+impl Records<'_> {
+    pub(crate) fn seal_bytes(&self, key: &str, bytes: &[u8]) -> Res<Vec<u8>> {
+        enc(self.key, key, bytes)
+    }
+    pub(crate) fn unseal_bytes(&self, key: &str, bytes: &[u8]) -> Res<Zeroizing<Vec<u8>>> {
+        dec(self.key, key, bytes).map(Zeroizing::new)
+    }
+    pub fn seal(&self, key: &str, row: &impl serde::Serialize) -> Res<Vec<u8>> {
+        enc(
+            self.key,
+            key,
+            &Zeroizing::new(serde_json::to_vec(row).map_err(|_| "无法保存模块记录")?),
+        )
+    }
+    pub fn read<T: serde::de::DeserializeOwned>(&self, key: &str, raw: &[u8]) -> Res<T> {
+        serde_json::from_slice(&self.unseal_bytes(key, raw)?)
+            .map_err(|_| "模块记录版本无法读取".into())
+    }
+}
 impl Vault {
+    pub(crate) fn records<T>(&mut self, f: impl FnOnce(&Records<'_>) -> Res<T>) -> Res<T> {
+        let tx = self.conn.transaction().map_err(sql)?;
+        let records = Records {
+            db: &tx,
+            key: &self.key,
+        };
+        let initial = tx.total_changes();
+        let result = f(&records)?;
+        if tx.total_changes() != initial {
+            events::emit(&records, "sources_changed", &["M01"], None)?;
+        }
+        tx.commit().map_err(sql)?;
+        Ok(result)
+    }
     pub fn open(path: &Path) -> Res<Self> {
         std::fs::create_dir_all(path).map_err(|_| "无法创建本地资料目录")?;
         let loc = path.join("desk.sqlite3");
@@ -182,7 +237,7 @@ impl Vault {
         let version: i64 = c
             .query_row("PRAGMA user_version", [], |r| r.get(0))
             .map_err(sql)?;
-        if version > 1 {
+        if version > storage::VERSION {
             return Err("数据库来自较新版本，请升级工作台。原库未修改".into());
         }
         if version == 0 {
@@ -205,7 +260,9 @@ impl Vault {
             let wrapped = os_wrap(&*k, true)?;
             tx.execute("INSERT INTO envelope(k) VALUES(?)", [&wrapped[..]])
                 .map_err(sql)?;
-            put(&tx, &k, "desk", &state_bytes(&Workspace::default())?)?;
+            let records = Records { db: &tx, key: &k };
+            storage::init(&records)?;
+            storage::save(&records, &mut Workspace::default(), None, "created")?;
             tx.commit().map_err(sql)?;
         }
         check_state(&c)?;
@@ -214,12 +271,68 @@ impl Vault {
             .map_err(sql)?;
         let unwrapped = os_wrap(&envelope, false)?;
         let key = Zeroizing::new(unwrapped.as_slice().try_into().map_err(|_| "解锁失败")?);
-        let state: Workspace =
-            serde_json::from_slice(&Zeroizing::new(read_item(&c, &key, "desk")?))
-                .map_err(|_| "资料格式不兼容")?;
-        state.validate()?;
+        let migrating = version == 1;
+        let tx = c
+            .transaction_with_behavior(if migrating {
+                rusqlite::TransactionBehavior::Immediate
+            } else {
+                rusqlite::TransactionBehavior::Deferred
+            })
+            .map_err(sql)?;
+        // Re-read under the transaction in case another window migrated first.
+        let schema: i64 = tx
+            .query_row("PRAGMA user_version", [], |r| r.get(0))
+            .map_err(sql)?;
+        let records = Records { db: &tx, key: &key };
+        let state = match schema {
+            1 if migrating => {
+                let old = Zeroizing::new(read_item(&tx, &key, "desk")?);
+                let mut original: Workspace =
+                    serde_json::from_slice(&old).map_err(|_| "资料格式不兼容")?;
+                check_size(&original)?;
+                for file in &original.files {
+                    let bytes = Zeroizing::new(read_item(&tx, &key, &file.id)?);
+                    if file.size != bytes.len() as u64 || hash(&bytes) != file.digest {
+                        return Err("迁移前附件校验失败，原库已保留".into());
+                    }
+                }
+                // Capture all tables, including external-source checkpoints and
+                // credentials, as encrypted SQLite pages. IMMEDIATE excludes writers.
+                let copy = path.join(format!("desk.before-v2-{}.sqlite3", uid()));
+                let reader =
+                    Connection::open_with_flags(&loc, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
+                        .map_err(sql)?;
+                reader
+                    .backup(
+                        rusqlite::MAIN_DB,
+                        &copy,
+                        None::<fn(rusqlite::backup::Progress)>,
+                    )
+                    .map_err(|_| "无法建立迁移前加密副本，原库未修改")?;
+                let backup =
+                    Connection::open_with_flags(&copy, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
+                        .map_err(sql)?;
+                check_state(&backup)?;
+                if Zeroizing::new(read_item(&backup, &key, "desk")?).as_slice() != old.as_slice() {
+                    return Err("迁移副本校验失败，原库未修改".into());
+                }
+                storage::init(&records)?;
+                storage::save(&records, &mut original, None, "migrated")?;
+                let rebuilt = storage::load(&records)?;
+                if Zeroizing::new(serde_json::to_vec(&original).map_err(|_| "无法验证原数据")?)
+                    != Zeroizing::new(serde_json::to_vec(&rebuilt).map_err(|_| "无法验证新数据")?)
+                {
+                    return Err("迁移后内容不符，原库未修改".into());
+                }
+                tx.execute("DELETE FROM items WHERE id='desk'", [])
+                    .map_err(sql)?;
+                rebuilt
+            }
+            storage::VERSION => storage::load(&records)?,
+            _ => return Err("数据库版本变化，请重新打开工作台".into()),
+        };
         for doc in &state.files {
-            let ok: bool = c
+            let ok: bool = tx
                 .query_row(
                     "SELECT exists(SELECT 1 FROM items WHERE id=?)",
                     [&doc.id],
@@ -230,6 +343,7 @@ impl Vault {
                 return Err("附件缺失，请从已验证的备份恢复，原库已保留".into());
             }
         }
+        tx.commit().map_err(sql)?;
         Ok(Vault {
             conn: c,
             key,
@@ -240,16 +354,29 @@ impl Vault {
         let mut s = self.state.clone();
         let mut data = vec![];
         let x = f(&mut s, &mut data)?;
+        self.commit(s, data)?;
+        Ok(x)
+    }
+    pub(crate) fn commit(&mut self, mut s: Workspace, data: Blobs) -> Res<()> {
+        if s.revision != self.state.revision {
+            return Err("等待期间资料已变化，请刷新后重试".into());
+        }
         crate::risk::recheck(&mut s);
-        s.revision += 1;
-        let plain = state_bytes(&s)?;
+        s.revision = self
+            .state
+            .revision
+            .checked_add(1)
+            .ok_or("数据版本超出范围")?;
+        check_size(&s)?;
         let tx = self
             .conn
             .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
             .map_err(sql)?;
-        let current: Workspace =
-            serde_json::from_slice(&Zeroizing::new(read_item(&tx, &self.key, "desk")?))
-                .map_err(|_| "索引解析失败")?;
+        let records = Records {
+            db: &tx,
+            key: &self.key,
+        };
+        let current = storage::index(&records)?;
         if current.revision != self.state.revision {
             return Err("另一个窗口已修改记录，请重新打开工作台".into());
         }
@@ -265,10 +392,11 @@ impl Vault {
             }
             file.zeroize();
         }
-        put(&tx, &self.key, "desk", &plain)?;
+        storage::save(&records, &mut s, Some(&current), "updated")?;
+        crate::task::check_request()?;
         tx.commit().map_err(sql)?;
         self.state = s;
-        Ok(x)
+        Ok(())
     }
     pub fn add_file(&mut self, name: &str, bytes: &[u8], label: &str) -> Res<String> {
         self.change(|s, b| s.stage_file(b, name, bytes.to_owned(), label, "", ""))
@@ -295,8 +423,24 @@ impl Vault {
             )),
         }
     }
+    pub(crate) fn events(&self, after: Option<i64>) -> Res<serde_json::Value> {
+        let tx = self.conn.unchecked_transaction().map_err(sql)?;
+        let feed = events::read(
+            &Records {
+                db: &tx,
+                key: &self.key,
+            },
+            after,
+        )?;
+        tx.commit().map_err(sql)?;
+        Ok(feed)
+    }
     pub fn verify_files(&self) -> Res<usize> {
         check_state(&self.conn)?;
+        let _ = storage::load(&Records {
+            db: &self.conn,
+            key: &self.key,
+        })?;
         for d in &self.state.files {
             self.bytes(&d.id)?;
         }
@@ -341,7 +485,11 @@ impl Vault {
         state.mailbox.clear();
         state.mail_ok.clear();
         state.mail_status.clear();
-        state.revision = self.state.revision + 1;
+        state.revision = self
+            .state
+            .revision
+            .checked_add(1)
+            .ok_or("数据版本超出范围")?;
         for feed in &mut state.feeds {
             feed.active = false;
             feed.state = "恢复后请重新启用".into();
@@ -356,6 +504,15 @@ impl Vault {
             .conn
             .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
             .map_err(sql)?;
+        check_size(&state)?;
+        let records = Records {
+            db: &tx,
+            key: &self.key,
+        };
+        let current = storage::index(&records)?;
+        if current.revision != self.state.revision {
+            return Err("另一个窗口已修改记录，未执行恢复".into());
+        }
         tx.execute("DELETE FROM items", []).map_err(sql)?;
         for (id, data) in docs {
             let d = state.doc(&id)?;
@@ -364,7 +521,8 @@ impl Vault {
             }
             put(&tx, &self.key, &id, &data)?
         }
-        put(&tx, &self.key, "desk", &state_bytes(&state)?)?;
+        storage::save(&records, &mut state, None, "restored")?;
+        storage::load(&records)?;
         for d in &state.files {
             if hash(&read_item(&tx, &self.key, &d.id)?) != d.digest {
                 return Err("还原时附件校验失败，已回滚".into());

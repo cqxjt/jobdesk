@@ -1,0 +1,143 @@
+.jd-packs {
+  min-width: 0;
+  padding: 16px 18px;
+  margin-block: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface, white);
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+  container-type: inline-size;
+}
+.jd-packs .jp-bar,
+.jd-packs .jp-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.jd-packs .jp-bar {
+  flex-wrap: wrap;
+}
+.jd-packs .jp-grow {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+.jd-packs h3 {
+  font-size: 15px;
+  line-height: 1.6;
+  margin: 0;
+}
+.jd-packs small {
+  color: var(--muted);
+  line-height: 1.55;
+  font-size: 12px;
+}
+.jd-packs .jp-info,
+.jd-packs .jp-url {
+  display: block;
+  margin-top: 3px;
+  user-select: text;
+}
+.jd-packs .jp-selector,
+.jd-packs .jp-filters,
+.jd-packs .jp-editor {
+  margin-top: 12px;
+}
+.jd-packs .jp-editor {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  grid-template-columns: minmax(0, 1fr);
+}
+.jd-packs .jp-editor textarea {
+  width: 100%;
+  resize: vertical;
+  font: 12px/1.55 Consolas, monospace;
+}
+.jd-packs .jp-editor input[type='file'] {
+  width: min(250px, 100%);
+  height: auto;
+  padding: 4px;
+}
+.jd-packs select,
+.jd-packs input[type='search'] {
+  height: 34px;
+  max-width: 100%;
+  padding-block: 5px;
+  font-size: 13px;
+}
+.jd-packs .jp-filters select {
+  flex: 0 1 144px;
+  width: auto;
+}
+.jd-packs .jp-actions {
+  min-height: 30px;
+  margin: 9px 0;
+}
+.jd-packs .jp-list {
+  max-height: min(42vh, 390px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-block: 1px solid var(--line);
+  margin-bottom: 9px;
+}
+.jd-packs .jp-list p {
+  padding: 14px 6px;
+  color: var(--muted);
+}
+.jd-packs .jp-row {
+  padding: 8px;
+  gap: 12px;
+  margin: 0;
+  font-size: 13px;
+  font-weight: normal;
+}
+.jd-packs .jp-row + .jp-row {
+  border-top: 1px solid var(--line);
+}
+.jd-packs .jp-row strong {
+  margin-right: 8px;
+}
+.jd-packs .jp-row:has(input:enabled) {
+  cursor: pointer;
+}
+.jd-packs .jp-row:hover {
+  background: var(--surface2);
+}
+.jd-packs .jp-row[data-picked='true'] {
+  background: #ebf2fc;
+}
+.jd-packs .jp-row input[type='checkbox'] {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  accent-color: var(--accent);
+  margin: 0;
+}
+.jd-packs .jp-error,
+.jd-packs .jp-note,
+.jd-packs .jp-warning {
+  padding: 8px 10px;
+  margin: 10px 0 0;
+  border-radius: 7px;
+}
+.jd-packs .jp-error,
+.jd-packs .jp-warning {
+  color: #834214;
+  background: #fff4df;
+}
+.jd-packs .jp-note {
+  color: #19634f;
+  background: #eaf7f1;
+}
+@container (max-width: 460px) {
+  .jd-packs .jp-filters input,
+  .jd-packs .jp-selector select,
+  .jd-packs .jp-actions strong {
+    flex-basis: 100%;
+  }
+  .jd-packs .jp-filters select {
+    flex: 1 1 104px;
+  }
+}

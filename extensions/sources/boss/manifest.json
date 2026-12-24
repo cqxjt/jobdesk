@@ -1,0 +1,18 @@
+{
+  "id": "jobdesk.source.boss",
+  "name": "BOSS 直聘",
+  "version": "0.1.0",
+  "apiVersion": 1,
+  "mode": "manual",
+  "runtime": "none",
+  "capabilities": [],
+  "permissions": {
+    "network": "none",
+    "database": false,
+    "personalProfile": false,
+    "model": false,
+    "application": false
+  },
+  "timeoutSeconds": 0,
+  "summary": "人工核查。浏览器读取接口待接入。"
+}
