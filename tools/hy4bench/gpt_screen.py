@@ -68,7 +68,7 @@ def question(group):
         prompt = row["prompt"]
         if not prompt.strip() or len(prompt.splitlines()) != 1:
             raise ValueError("每岗必须是单行公开数据")
-        text.append(f"{key} {prompt}")
+        text.append(f"{key} {bridge.outbound_text(prompt)}")
     return "\n".join(text)
 
 
@@ -120,14 +120,26 @@ def parse_events(events):
     return replies[0], events[-1]["usage"]
 
 
+def child_environment():
+    # Keep the desktop login location and system settings, never API credentials.
+    allowed = ("SYSTEMROOT", "WINDIR", "SYSTEMDRIVE", "COMSPEC", "PATH", "PATHEXT",
+               "HOME", "HOMEDRIVE", "HOMEPATH", "USERPROFILE", "LOCALAPPDATA", "APPDATA",
+               "PROGRAMDATA", "PROGRAMFILES", "PROGRAMFILES(X86)", "TEMP", "TMP", "TMPDIR",
+               "LANG", "LC_ALL", "NO_PROXY")
+    env = {name: os.environ[name] for name in allowed if name in os.environ}
+    for key, value in getproxies().items():
+        proxy = urlparse(value)
+        if (key in ("https", "http") and proxy.hostname in ("127.0.0.1", "localhost", "::1")
+                and not proxy.username and not proxy.password and not proxy.query and not proxy.fragment):
+            env.setdefault(key.upper() + "_PROXY", value)
+    return env
+
+
 def invoke(model, text, n):
     exe = shutil.which("codex.exe")
     if not exe:
         raise RuntimeError("缺少 Codex CLI")
-    env = {k: v for k, v in os.environ.items() if not k.startswith(("CODEX_", "OPENAI_"))}
-    for key, value in getproxies().items():
-        if key in ("https", "http") and urlparse(value).hostname in ("127.0.0.1", "localhost", "::1"):
-            env.setdefault(key.upper() + "_PROXY", value)
+    env = child_environment()
     with tempfile.TemporaryDirectory(prefix="Jobdesk-Blind-") as tmp:
         (Path(tmp) / "codes.json").write_bytes(bridge.line(schema(n)))
         options = dict(cwd=tmp, env=env, capture_output=True,

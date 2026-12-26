@@ -70,6 +70,7 @@ impl Hub {
             .ok_or("连接已结束，请重新连接")?;
         match access {
             "read" => c.access = "read",
+            "preferences" => c.access = "preferences",
             "write" => c.access = "write",
             "lab" => c.access = "lab",
             "revoke" => self.clients.retain(|c| c.id != id),
@@ -140,6 +141,9 @@ impl Hub {
         if c.access == "lab" && !lab {
             return Err("隔离测评连接仅能领取和提交测试题".into());
         }
+        if tool == "jobdesk_preferences" && !matches!(c.access, "preferences" | "write") {
+            return Err("当前连接未获求职偏好授权。如需分享，请本人选择“查询含偏好”".into());
+        }
         if write && c.access != "write" && !(lab && c.access == "lab") {
             return Err("当前连接仅可查询，需本人在桌面端允许协作".into());
         }
@@ -199,7 +203,7 @@ pub(crate) fn tools() -> Vec<Value> {
     );
     add(
         "jobdesk_preferences",
-        "查询城市、专业、届别、底薪和筛选限制。不含姓名、学校名和私人备注。",
+        "仅在获准“查询含偏好”或“允许协作”后读取城市、专业、届别、底薪和筛选限制。",
         object(json!({}), &[]),
         true,
     );
@@ -334,7 +338,16 @@ fn read(s: &Workspace, tool: &str, args: &Value) -> Res<Value> {
             info["jd"] = json!(clean(&j.jd));
             info["pay"] = json!(clean(&j.pay));
             info["fixed_monthly_cny"] = json!(if j.salary == 0 { None } else { Some(j.salary) });
-            info["screen"] = json!(j.check);
+            let mut screen = j.check.clone();
+            for reason in screen
+                .hard
+                .iter_mut()
+                .chain(&mut screen.watch)
+                .chain(&mut screen.fit)
+            {
+                *reason = clean(reason);
+            }
+            info["screen"] = json!(screen);
             info["source_verified"] = json!(j.source_ok);
             info["source_domain"] = json!(feeds::check_web_link(&j.source)
                 .ok()

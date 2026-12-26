@@ -11,6 +11,25 @@ else:
 
 
 class Classifier(unittest.TestCase):
+    def test_child_environment_omits_model_and_bridge_credentials(self):
+        fake = {"PATH": "test", "SystemRoot": "example", "OPENAI_API_KEY": "dummy",
+                "DSH_API_KEY": "dummy", "CODEX_API_KEY": "dummy", "jobdesk_worker_workspace": "dummy",
+                "another_secret": "dummy", "GPT_TOKEN": "dummy"}
+        with patch.dict(screen.os.environ, fake, clear=True), patch.object(screen, "getproxies", return_value={}):
+            self.assertEqual({k.upper() for k in screen.child_environment()}, {"PATH", "SYSTEMROOT"})
+
+    def test_question_masks_contacts_and_credentials_after_loading_packets(self):
+        self.assertEqual(bridge.outbound_text("jobdesk-testing-project"), "jobdesk-testing-project")
+        self.assertNotIn("fictional-value", bridge.outbound_text("DSH_API_KEY=fictional-value"))
+        profile = {"summary": "产品运营，邮箱：test@example.invalid，微信：ExampleWeChat"}
+        old_job = "运营助理，Authorization: Bearer ExampleBearer，sk-" + "FictionalKey" * 3
+        with patch.object(bridge, "benchmark_settings", return_value=profile):
+            prompt = screen.question([{"prompt": old_job}])
+        self.assertIn("产品运营", prompt)
+        self.assertIn("运营助理", prompt)
+        for marker in ("example.invalid", "ExampleWeChat", "ExampleBearer", "FictionalKey"):
+            self.assertNotIn(marker, prompt)
+
     def test_merge_preserves_order_and_limits(self):
         groups = [[dict(id=i, prompt="公开摘录")] for i in range(8)]
         self.assertEqual([len(g) for g in screen.bundle(groups, 3)], [3,3,2])

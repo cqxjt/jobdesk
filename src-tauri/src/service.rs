@@ -540,7 +540,7 @@ fn model_call(host: &Host, v: &Value, test: bool) -> Res<Value> {
                 source: model::display_name(&p),
                 basis: j.doc.clone(),
                 job_version: Some(j.version),
-                original: selection,
+                original: model::mask_credentials(&selection),
                 proposed: answer,
                 comment: prompt.purpose,
                 resolved: false,
@@ -754,7 +754,7 @@ pub fn handle(host: &Host, v: Value) -> Res<Value> {
             let mut g = host.access()?;
             let access = get(&v, "access")?;
             if g.mcp.training(id)
-                && matches!(access, "read" | "write")
+                && matches!(access, "read" | "preferences" | "write")
                 && !crate::lab::permitted(&g.vault.state, &id[..8])
             {
                 return Err("该训练连接须先完成盲测与试跑核验".into());

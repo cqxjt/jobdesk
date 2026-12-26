@@ -1159,7 +1159,7 @@ function AskModel({ id = '', purpose, text }: { id?: string; purpose: Purpose; t
                 </Button>
               </div>
             )}
-            <small>会尝试遮盖姓名、手机、邮箱等常见信息，请自行检查其他隐私内容。</small>
+            <small>请勿填写密钥或私人资料。系统会尝试遮盖常见凭据和联系方式，发送前请核对预览。</small>
           </>
         )}
       </div>

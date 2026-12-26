@@ -49,6 +49,7 @@ fn parse(bytes: &[u8], kind: &str) -> Res<Output> {
     }
     let mut sheets = vec![];
     for name in archive.file_names() {
+        let name = name.map_err(|_| INVALID)?;
         if name.to_ascii_lowercase().ends_with("vbaproject.bin") {
             return Err(UNSAFE.into());
         }
@@ -57,7 +58,7 @@ fn parse(bytes: &[u8], kind: &str) -> Res<Output> {
             .and_then(|s| s.strip_suffix(".xml"))
         {
             if let Ok(n) = number.parse::<u16>() {
-                sheets.push((n, name.to_owned()));
+                sheets.push((n, name.into_owned()));
             }
         }
     }

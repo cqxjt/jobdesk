@@ -52,3 +52,21 @@ status.json
 **/local.jobdesk.workbench/
 **/tools/hy4bench/*.html
 **/tools/hy4bench/manifest.json
+
+# Personal MCP settings, DSH bridge keys and local evaluation output
+MCP接入.json
+.mcp.json
+.dsh/
+.codex/
+api-key
+auth.json
+secrets.json
+credentials.json
+comparison.html
+gpt-*-low-*.json
+rank.json
+interns.json
+*.part
+pending-*
+/out/
+/outputs/

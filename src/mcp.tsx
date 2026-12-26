@@ -63,7 +63,9 @@ export function McpPanel() {
                       ? '隔离训练'
                       : c.access === 'read'
                         ? '仅查询'
-                        : '允许协作'}
+                        : c.access === 'preferences'
+                          ? '查询含偏好'
+                          : '允许协作'}
                 </Badge>
               </div>
               <small>
@@ -80,6 +82,13 @@ export function McpPanel() {
                   onClick={() => grant(c.id, 'read')}
                 >
                   仅查询
+                </Button>
+                <Button
+                  small
+                  disabled={c.access === 'preferences'}
+                  onClick={() => grant(c.id, 'preferences')}
+                >
+                  查询含偏好
                 </Button>
                 <Button
                   small
@@ -129,16 +138,23 @@ export function McpPanel() {
             <div>
               <strong>仅查询</strong>
               <p>
-                读取求职偏好、岗位与脱敏
+                读取岗位与脱敏
                 JD、投递阶段和提醒时间。客户端可能将这些内容交给它使用的云端模型。
               </p>
+            </div>
+          </div>
+          <div>
+            <Eye size={17} />
+            <div>
+              <strong>查询含偏好</strong>
+              <p>还可读取城市、方向、专业、毕业年份、薪资偏好、筛选条件和反馈摘要。仍不能写入。</p>
             </div>
           </div>
           <div>
             <NotebookPen size={17} />
             <div>
               <strong>允许协作</strong>
-              <p>还可添加待核岗位、调查来源、简历建议和跟进提醒。建议由你核对后另存为新稿。</p>
+              <p>包含偏好读取权限，还可添加待核岗位、调查来源、简历建议和跟进提醒。建议由你核对后另存为新稿。</p>
             </div>
           </div>
           <div>

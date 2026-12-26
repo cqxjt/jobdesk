@@ -3,6 +3,35 @@ use crate::queue;
 use zeroize::Zeroizing;
 
 const NAME: &str = "Codex · 自动搜岗";
+#[cfg(test)]
+mod privacy_tests {
+    use super::*;
+
+    #[test]
+    fn dsh_uses_explicit_local_configuration_only() {
+        let state = json!({"host":"127.0.0.1","protocolVersion":1,"port":12345});
+        assert_eq!(dsh_port(&state).unwrap(), 12345);
+        for (key, value) in [
+            ("host", json!("example.invalid")),
+            ("port", json!(0)),
+            ("port", json!(65536)),
+            ("protocolVersion", json!(2)),
+        ] {
+            let mut invalid = state.clone();
+            invalid[key] = value;
+            assert!(dsh_port(&invalid).is_err());
+        }
+        assert!(dsh_workspace("relative-path").is_err());
+        assert!(dsh_workspace(r"\\example.invalid\share\demo").is_err());
+        assert_eq!(
+            dsh_workspace(r"C:\Example\Demo").unwrap(),
+            "C:/Example/Demo"
+        );
+        assert!(!valid_bridge_key("test\nmarker"));
+        assert!(!valid_bridge_key(" "));
+        assert!(valid_bridge_key("fictional-key"));
+    }
+}
 fn ready(s: &Workspace, round: &str) -> Res<()> {
     let r = queue::current(s)
         .filter(|r| r.id == round && !r.paused && !r.closed)
@@ -111,22 +140,45 @@ fn page(job: &Value, p: &Provider, signal: &Signal) -> Res<Value> {
     value["lease"] = job["lease"].clone();
     Ok(value)
 }
+const DSH_CONFIG_ERROR: &str = "请检查 DSH 是否在线及本机桥接配置，可改用复制指令";
+
+fn dsh_port(state: &Value) -> Res<u16> {
+    if state["host"] != "127.0.0.1" || state["protocolVersion"] != 1 {
+        return Err(DSH_CONFIG_ERROR.into());
+    }
+    state["port"]
+        .as_u64()
+        .and_then(|i| u16::try_from(i).ok())
+        .filter(|port| *port > 0)
+        .ok_or_else(|| DSH_CONFIG_ERROR.into())
+}
+
+fn dsh_workspace(path: &str) -> Res<String> {
+    let parts = PathBuf::from(path);
+    if !parts.is_absolute() || path.replace('\\', "/").starts_with("//") {
+        return Err("任务工作区必须使用本机盘符的绝对路径".into());
+    }
+    Ok(path.replace('\\', "/"))
+}
+
+fn valid_bridge_key(key: &str) -> bool {
+    !key.is_empty() && key.len() <= 4096 && key.bytes().all(|b| b.is_ascii_graphic())
+}
+
 fn dsh(host: &Host, round: &str) -> Res<Value> {
+    let workspace = dsh_workspace(
+        &std::env::var("JOBDESK_WORKER_WORKSPACE")
+            .map_err(|_| "请先配置本机任务工作区 JOBDESK_WORKER_WORKSPACE")?,
+    )?;
     let dir = PathBuf::from(std::env::var_os("USERPROFILE").ok_or("无法读取用户目录")?)
         .join(".dsh/codex-control");
-    let fail = "请检查 DSH 是否在线及本机桥接配置，可改用复制指令";
+    let fail = DSH_CONFIG_ERROR;
     let state: Value =
         serde_json::from_slice(&std::fs::read(dir.join("state.json")).map_err(|_| fail)?)
             .map_err(|_| fail)?;
-    let port = state["port"]
-        .as_u64()
-        .filter(|i| (1..=65535).contains(i))
-        .ok_or(fail)?;
-    if state["host"] != "127.0.0.1" || state["protocolVersion"] != 1 {
-        return Err(fail.into());
-    }
+    let port = dsh_port(&state)?;
     let key = Zeroizing::new(std::fs::read_to_string(dir.join("api-key")).map_err(|_| fail)?);
-    if key.trim().is_empty() {
+    if !valid_bridge_key(key.trim()) {
         return Err(fail.into());
     }
     let client = reqwest::blocking::Client::builder()
@@ -150,12 +202,6 @@ fn dsh(host: &Host, round: &str) -> Res<Value> {
             .map_err(|_| fail)?;
         serde_json::from_reader(resp.take(2_000_000)).map_err(|_| fail.into())
     };
-    let workspace = std::env::var("JOBDESK_WORKER_WORKSPACE")
-        .map_err(|_| "请先配置本机任务工作区 JOBDESK_WORKER_WORKSPACE")?;
-    if !PathBuf::from(&workspace).is_absolute() {
-        return Err("任务工作区必须使用绝对路径".into());
-    }
-    let workspace = workspace.replace('\\', "/");
     let list = request("workspaces", None)?;
     let id = list["workspaces"]
         .as_array()

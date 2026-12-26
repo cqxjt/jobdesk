@@ -207,7 +207,7 @@ export type Desk = {
     clients: {
       id: string
       name: string
-      access: 'pending' | 'read' | 'write' | 'lab'
+      access: 'pending' | 'read' | 'preferences' | 'write' | 'lab'
       at: string
       last: string
       calls: number

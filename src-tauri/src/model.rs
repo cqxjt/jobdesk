@@ -31,6 +31,7 @@ use regex::Regex;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::os::windows::process::CommandExt;
+use std::sync::LazyLock;
 use std::{
     io::{BufRead, BufReader, Read, Write},
     path::{Path, PathBuf},
@@ -47,7 +48,33 @@ pub struct Prompt {
     pub purpose: String,
     pub endpoint: String,
 }
+static CREDENTIAL: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(concat!(
+        r"(?i)(?-u:\b)(?:sk-|dsh[_-]|gh[pousr]_|github_pat_|AKIA|AIza)[a-z0-9_-]{12,}",
+        r"|bearer\s+[a-z0-9._~+/=-]+",
+        r#"|(?:密钥|授权码|密码|api[ _-]?key|access[ _-]?token|token|secret|password|authorization|cookie)["']?\s*[：:=]\s*[^，。；、\r\n]+"#
+    ))
+    .unwrap()
+});
+
+pub(crate) fn mask_credentials(text: &str) -> String {
+    CREDENTIAL.replace_all(text, "[凭据]").into_owned()
+}
+
+fn safe_reply(text: &str, key: &str) -> Res<String> {
+    if (!key.is_empty() && text.contains(key)) || CREDENTIAL.is_match(text) {
+        return Err("回复疑似包含凭据，已丢弃，请核对模型服务".into());
+    }
+    Ok(text.chars().take(12000).collect())
+}
+
 pub fn validate(p: &Provider) -> Res<()> {
+    if [&p.base, &p.name, &p.model]
+        .iter()
+        .any(|field| CREDENTIAL.is_match(field))
+    {
+        return Err("请将密钥只填入专用密钥栏".into());
+    }
     match p.kind.as_str() {
         "codex" => {}
         "compatible" => {
@@ -63,22 +90,34 @@ pub fn validate(p: &Provider) -> Res<()> {
     Ok(())
 }
 pub fn clean(s: &str, owner: &Owner) -> String {
-    let mut a = s.to_string();
+    static INVISIBLE: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\u{200b}-\u{200f}\u{202a}-\u{202e}\u{2066}-\u{2069}\u{feff}]").unwrap()
+    });
+    static MASKS: LazyLock<Vec<(Regex, &str)>> = LazyLock::new(|| {
+        [
+            (r"(?i)(?:https?://|www\.)[^\s，。；：、]+", "[网址]"),
+            (r"(?i)(?:[a-z]:[\\/]users[\\/]|/(?:home|users)/)[^，。；、\r\n]+", "[个人目录]"),
+            (r"(?i)[^\s@＠，。；：、]+[@＠][^\s@＠，。；：、]+", "[邮箱]"),
+            (r"(?i)(?:\+?86[\s-]?)?1[3-9](?:[ .-]?\d){9}|[0-9]{15,18}[0-9x]?", "[个人号码]"),
+            (r"(?i)(?:联系人|联系方式|联系电话|手机号码?|微信号?|QQ号?|家庭住址|住址|通讯地址|身份证号?|学号|姓名|邮箱|电子邮件)\s*[：:=]\s*[^，。；、\r\n]+", "[联系信息]"),
+            (r"[a-zA-Z0-9_-]{40,}", "[标识]"),
+        ]
+        .into_iter()
+        .map(|(pattern, label)| (Regex::new(pattern).unwrap(), label))
+        .collect()
+    });
+    let normalized = INVISIBLE.replace_all(s, "");
+    let mut a = mask_credentials(&normalized);
     if let Some(h) = owner.header.lines().next() {
         let name = h.trim();
         if name.chars().count() >= 2 && name.len() < 90 {
             a = a.replace(name, "[姓名]")
         }
     }
-    for (re, word) in [
-        (r"(?i)[^\s@，。；：、]+@[^\s@，。；：、]+", "[邮箱]"),
-        (
-            r"(?i)(?:\+?86[\s-]?)?1[3-9](?:[\s-]?\d){9}|[0-9]{15,18}[0-9x]?",
-            "[个人号码]",
-        ),
-        (r"(?i)https?://[^\s，。；：、]+", "[网址]"),
-    ] {
-        a = Regex::new(re).unwrap().replace_all(&a, word).into_owned()
+    for (re, word) in MASKS.iter() {
+        if let std::borrow::Cow::Owned(masked) = re.replace_all(&a, *word) {
+            a = masked;
+        }
     }
     a
 }
@@ -192,6 +231,13 @@ fn http_reply(p: &Provider, key: &str, prompt: &Prompt, signal: &Signal) -> Res<
 }
 async fn send_http(p: &Provider, key: &str, prompt: &Prompt, signal: &Signal) -> Res<String> {
     validate(p)?;
+    if !key.is_empty()
+        && [&p.base, &p.model, &p.name, &prompt.system, &prompt.user]
+            .iter()
+            .any(|text| text.contains(key))
+    {
+        return Err("请移除模型地址、名称或正文中的密钥，已取消请求".into());
+    }
     let seconds = if matches!(prompt.purpose.as_str(), "search" | "research") {
         180
     } else {
@@ -232,16 +278,61 @@ async fn send_http(p: &Provider, key: &str, prompt: &Prompt, signal: &Signal) ->
         .map_err(|_| "无法连接模型，请检查地址、网络和凭据")?;
     let body = feeds::response(r, 1_500_000).await?;
     let obj: Value = serde_json::from_str(&body).map_err(|_| "返回内容不是 JSON")?;
-    obj.pointer("/choices/0/message/content")
+    let reply = obj
+        .pointer("/choices/0/message/content")
         .and_then(Value::as_str)
         .map(str::trim)
         .filter(|s| !s.is_empty())
-        .map(|s| s.chars().take(12000).collect())
-        .ok_or("未收到兼容的回复正文".into())
+        .ok_or("未收到兼容的回复正文")?;
+    safe_reply(reply, key)
 }
 
 use crate::task::{Signal, SLICE};
 
+fn isolate_codex(cmd: &mut Command) {
+    cmd.env_clear();
+    for name in [
+        "SYSTEMROOT",
+        "WINDIR",
+        "SYSTEMDRIVE",
+        "COMSPEC",
+        "PATH",
+        "PATHEXT",
+        "HOME",
+        "HOMEDRIVE",
+        "HOMEPATH",
+        "USERPROFILE",
+        "LOCALAPPDATA",
+        "APPDATA",
+        "PROGRAMDATA",
+        "PROGRAMFILES",
+        "PROGRAMFILES(X86)",
+        "TEMP",
+        "TMP",
+        "LANG",
+        "LC_ALL",
+        "NO_PROXY",
+        "CODEX_HOME",
+    ] {
+        if let Some(value) = std::env::var_os(name) {
+            cmd.env(name, value);
+        }
+    }
+    for name in ["HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY"] {
+        if let Ok(raw) = std::env::var(name) {
+            if let Ok(proxy) = Url::parse(&raw) {
+                if matches!(proxy.host_str(), Some("127.0.0.1" | "localhost" | "[::1]"))
+                    && proxy.username().is_empty()
+                    && proxy.password().is_none()
+                    && proxy.query().is_none()
+                    && proxy.fragment().is_none()
+                {
+                    cmd.env(name, raw);
+                }
+            }
+        }
+    }
+}
 fn trusted_path(path: &Path) -> bool {
     let s = path.to_string_lossy().to_lowercase();
     s.starts_with(r"c:\program files\windowsapps\openai.codex_")
@@ -264,7 +355,9 @@ fn codex_location(signal: &Signal) -> Res<PathBuf> {
     }
     signal.check()?;
     let ps = Path::new(r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe");
-    let mut proc=OwnedProcess(Command::new(ps).creation_flags(HIDDEN).args(["-NoProfile","-NonInteractive","-Command","(Get-AppxPackage -Name OpenAI.Codex | Sort-Object Version -Descending | Select-Object -First 1).InstallLocation"])
+    let mut finder = Command::new(ps);
+    isolate_codex(&mut finder);
+    let mut proc=OwnedProcess(finder.creation_flags(HIDDEN).args(["-NoProfile","-NonInteractive","-Command","(Get-AppxPackage -Name OpenAI.Codex | Sort-Object Version -Descending | Select-Object -First 1).InstallLocation"])
         .stdin(Stdio::null()).stderr(Stdio::null()).stdout(Stdio::piped()).spawn().map_err(|_|"无法定位已安装的 Codex")?);
     let pipe = proc.0.stdout.take().ok_or("Codex 路径读取失败")?;
     let (tx, rx) = mpsc::channel();
@@ -311,6 +404,7 @@ impl<'a> Session<'a> {
         let exe = codex_location(signal)?;
         signal.check()?;
         let mut cmd = Command::new(exe);
+        isolate_codex(&mut cmd);
         cmd.current_dir(&cwd).creation_flags(HIDDEN).args([
             "app-server",
             "--listen",
@@ -547,6 +641,9 @@ fn submit_turn(mut s: Session<'_>, p: &Provider, prompt: &Prompt) -> Res<String>
             }
             if search && !searched {
                 return Err("本轮没有检测到 Codex 联网检索记录，未采用结果".into());
+            }
+            if CREDENTIAL.is_match(&output) {
+                return Err("回复疑似包含凭据，已丢弃，请核对模型服务".into());
             }
             return Ok(output);
         }

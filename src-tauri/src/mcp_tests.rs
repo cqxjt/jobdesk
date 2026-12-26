@@ -14,12 +14,21 @@ fn queue_uses_collaboration_only_and_isolates_lab() {
     assert!(call(&host, &k, "jobdesk_summary", json!({})).is_err());
     assert!(claim().is_err());
     assert!(grant("read").is_err());
+    assert!(grant("preferences").is_err());
     assert!(grant("write").is_err());
     grant("revoke").unwrap();
     assert!(claim().is_err());
     grant("read").unwrap();
     assert!(claim().is_err());
+    let preferences = || call(&host, &k, "jobdesk_preferences", json!({}));
+    assert!(preferences().is_err());
+    grant("preferences").unwrap();
+    assert!(preferences().unwrap().get("major").is_some());
+    assert!(claim().is_err());
+    grant("read").unwrap();
+    assert!(preferences().is_err());
     grant("write").unwrap();
+    assert!(preferences().is_ok());
     assert_eq!(claim().unwrap()["available"], false);
     let snapshot = host.snapshot().unwrap();
     let source = &snapshot["scheduling"]["sources"][0]["id"];
@@ -134,6 +143,43 @@ fn scheduled_public_sources_are_pinned_before_network_access() {
     }
     assert!(h.snapshot().unwrap().get("task").is_none());
 }
+#[test]
+fn desktop_and_mcp_mask_sensitive_fields_without_altering_source() {
+    let mut s = Workspace::default();
+    s.owner.header = "PrivateName".into();
+    let jd = format!(
+        "岗位助理，PrivateName，微信：DemoChat，住址：测试街区，姓名：示例甲，\
+         API_KEY = sample-value，Authorization: Bearer TestBearer，sk-{}，test@example.invalid",
+        "FictionalKey".repeat(3)
+    );
+    let id = s
+        .add_job(Job {
+            company: "示例公司".into(),
+            title: "采购".into(),
+            jd: jd.clone(),
+            ..Default::default()
+        })
+        .unwrap();
+    let prompt = model::build_prompt(&s, &id, "assess", &jd).unwrap();
+    let result = read(&s, "jobdesk_get_job", &json!({"job":id})).unwrap();
+    for out in [prompt.user, result.to_string()] {
+        assert!(out.contains("岗位助理"));
+        for marker in [
+            "PrivateName",
+            "DemoChat",
+            "测试街区",
+            "示例甲",
+            "sample-value",
+            "TestBearer",
+            "FictionalKey",
+            "example.invalid",
+        ] {
+            assert!(!out.contains(marker), "{marker}");
+        }
+    }
+    assert_eq!(s.job(&id).unwrap().jd, jd);
+}
+
 #[test]
 fn projections_exclude_unrelated_private_data() {
     let mut s = Workspace::default();

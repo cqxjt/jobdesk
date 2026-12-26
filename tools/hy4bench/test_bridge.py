@@ -80,6 +80,27 @@ class CodeTests(unittest.TestCase):
 
 
 class ReplayTests(Sandbox):
+    def test_private_summary_and_packet_fields_are_hidden_at_delivery(self):
+        folder = self.root / 'JobdeskBench'
+        folder.mkdir()
+        cfg = {"rules": {"major": "PrivateRulesExample"},
+               "summary": ("2027 届，物流管理，微信号：DemoChat88，住址：示例小区三号，"
+                           "API_KEY = fictional-test-only，audit@example.invalid，"
+                           "https://example.invalid/private-demo，姓名：示例甲")}
+        (folder / 'profile.local.json').write_text(json.dumps(cfg), encoding='utf-8')
+        with patch.dict(bridge.os.environ, LOCALAPPDATA=str(self.root)):
+            replay = bridge.Replay(self.root, self.host)
+            replay.packets[0][0]['prompt'] = "采购助理，Bearer fictional-pass-88，QQ：DemoContact"
+            msg = replay.call("jobdesk_replay", {})
+            for text in (msg, bridge.model_header(True)):
+                for marker in ("PrivateRulesExample", "DemoChat88", "示例小区三号", "fictional-test-only",
+                               "example.invalid", "示例甲", "fictional-pass-88", "DemoContact"):
+                    self.assertNotIn(marker, text)
+                self.assertIn("2027 届", text)
+                self.assertIn("物流管理", text)
+            self.assertIn("采购助理", msg)
+            self.assertEqual(bridge.benchmark_settings(), cfg)
+
     def setUp(self):
         super().setUp()
         self.host = FakeDesktop()
